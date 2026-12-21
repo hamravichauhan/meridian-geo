@@ -1,6 +1,8 @@
 /* ==========================================================================
-   Meridian — Theme-Synced Slim ECharts Wrapper (Light & Dark Auto-Sync)
+   Meridian — Theme-Synced Slim ECharts Wrapper (FT / Economist Visual Spec)
    Reads live CSS custom properties from :root / [data-theme="dark"].
+   Features: unit-aware axis & tooltip formatting, crisp bar widths & direct
+   value labels, institutional palette, event-date markers, reduced-motion.
    ========================================================================== */
 (function () {
   "use strict";
@@ -20,6 +22,7 @@
       muted: cssVar("--muted", "#4b4e46"),
       line: cssVar("--line", "#d6d7cf"),
       accent: cssVar("--accent", "#e85d35"),
+      accentDark: cssVar("--accent-dark", "#b8401b"),
       kept: cssVar("--kept", "#14693b"),
       partial: cssVar("--partial", "#8a5305"),
       broken: cssVar("--broken", "#b02a20"),
@@ -28,12 +31,35 @@
     };
   }
 
+  function fmtVal(val, unit, compact) {
+    if (val === null || val === undefined || isNaN(Number(val))) return "—";
+    const n = Number(val);
+    const u = String(unit || "");
+    if (u.toLowerCase().includes("billion")) {
+      return "$" + (Math.abs(n) >= 100 && compact ? n.toFixed(0) : n.toFixed(1)) + "B";
+    }
+    if (u === "%" || u === "% of GDP") {
+      return n.toFixed(compact && Math.abs(n) >= 10 ? 0 : 1) + "%";
+    }
+    if (u.toLowerCase().includes("usd/bbl") || u.toLowerCase().includes("usd/")) {
+      return "$" + (Math.abs(n) >= 100 ? n.toFixed(0) : n.toFixed(1));
+    }
+    if (u.toLowerCase().includes("index")) {
+      return n.toFixed(compact ? 0 : 1);
+    }
+    if (u.toLowerCase().includes("ships")) {
+      return Math.round(n) + (compact ? "" : " ships");
+    }
+    return Math.abs(n) >= 100 ? n.toFixed(0) : n.toFixed(2).replace(/\.00$/, "");
+  }
+
   function buildOption(spec) {
     const p = themePalette();
-    const colors = [p.accent, p.kept, p.partial, p.ink, p.broken];
+    // Institutional FT/Economist editorial palette: Orange accent, Deep Ink, Forest Green, Amber, Slate
+    const colors = [p.accent, p.ink, p.kept, p.partial, p.broken];
     const seriesList = Array.isArray(spec.series) ? spec.series : [];
+    const unit = String(spec.unit || "");
 
-    // Unified sorted X axis (keep natural order for non-date category comparisons)
     const xList = [];
     const xSeen = new Set();
     seriesList.forEach((s) => {
@@ -47,9 +73,11 @@
     });
     const isTimeAxis = xList.length > 0 && xList.every((x) => /^\d{4}(?:-\d{2}){0,2}$/.test(x));
     const xLabels = isTimeAxis ? xList.sort() : xList;
+    const isBar = spec.chart_type === "bar" || spec.chart_type === "stacked_bar";
     const isHorizontalBar = spec.chart_type === "bar" && !isTimeAxis && xLabels.length >= 2 && xLabels.length <= 6;
+    const showBarLabels = isBar && xLabels.length <= 7 && seriesList.length <= 3;
 
-    // Event-date vertical marker matching exact X label or YYYY-MM / YYYY prefix
+    // Event-date vertical marker
     let markerX = null;
     if (isTimeAxis && spec.event_date && xLabels.length) {
       const ev = String(spec.event_date);
@@ -63,28 +91,43 @@
       (s.points || []).forEach((pt) => {
         ptMap[String(pt.x)] = pt.y;
       });
-      const chartType = spec.chart_type === "bar" || spec.chart_type === "stacked_bar" ? "bar" : "line";
+      const chartType = isBar ? "bar" : "line";
       const obj = {
         name: s.name || "Series",
         type: chartType,
         data: xLabels.map((x) => (ptMap[x] !== undefined ? ptMap[x] : null)),
         smooth: false,
-        symbolSize: 5,
-        lineStyle: { width: 2 },
+        symbolSize: xLabels.length > 24 ? 0 : 5,
+        showSymbol: xLabels.length <= 16,
+        lineStyle: { width: idx === 0 ? 2.5 : 2 },
       };
-      if (isHorizontalBar) {
-        obj.barMaxWidth = 28;
-        obj.label = {
-          show: true,
-          position: "right",
-          color: p.ink,
-          fontFamily: p.mono,
-          fontSize: 11,
+
+      if (isBar) {
+        obj.barMaxWidth = isHorizontalBar ? 24 : 28;
+        obj.barGap = "18%";
+        obj.barCategoryGap = "28%";
+        obj.itemStyle = {
+          borderRadius: isHorizontalBar ? [0, 2, 2, 0] : [2, 2, 0, 0],
         };
+        if (showBarLabels) {
+          obj.label = {
+            show: true,
+            position: isHorizontalBar ? "right" : "top",
+            distance: 5,
+            color: p.ink,
+            fontFamily: p.mono,
+            fontSize: 11,
+            fontWeight: 600,
+            formatter: function (params) {
+              return fmtVal(params.value, unit, true);
+            },
+          };
+        }
       }
+
       if (spec.chart_type === "stacked_bar") obj.stack = "total";
-      if (spec.chart_type === "area") obj.areaStyle = { opacity: 0.14 };
-      if (idx === 0 && markerX) {
+      if (spec.chart_type === "area") obj.areaStyle = { opacity: 0.12 };
+      if (idx === 0 && markerX && !isBar) {
         obj.markLine = {
           silent: true,
           symbol: "none",
@@ -94,6 +137,7 @@
             color: p.accent,
             fontFamily: p.mono,
             fontSize: 10,
+            position: "insideEndTop",
           },
           data: [{ xAxis: markerX }],
         };
@@ -105,14 +149,22 @@
       type: "category",
       data: xLabels,
       axisLine: { lineStyle: { color: p.line } },
-      axisLabel: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
+      axisTick: { show: !isBar, lineStyle: { color: p.line } },
+      axisLabel: { color: p.muted, fontFamily: p.mono, fontSize: 11, margin: 10 },
     };
     const valAxis = {
       type: "value",
-      name: spec.unit || "",
-      nameTextStyle: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
-      splitLine: { lineStyle: { color: p.line, type: "dashed" } },
-      axisLabel: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
+      name: unit && !unit.includes("Billion") && unit !== "%" ? unit : "",
+      nameTextStyle: { color: p.muted, fontFamily: p.mono, fontSize: 10.5, padding: [0, 0, 4, 0] },
+      splitLine: { lineStyle: { color: p.line, type: "dashed", opacity: 0.55 } },
+      axisLabel: {
+        color: p.muted,
+        fontFamily: p.mono,
+        fontSize: 11,
+        formatter: function (v) {
+          return fmtVal(v, unit, true);
+        },
+      },
     };
 
     return {
@@ -122,17 +174,31 @@
       textStyle: { fontFamily: p.sans, color: p.ink },
       tooltip: {
         trigger: "axis",
+        axisPointer: { type: isBar ? "shadow" : "line", shadowStyle: { color: "rgba(128,128,128,0.08)" } },
         backgroundColor: p.white,
         borderColor: p.line,
         borderWidth: 1,
+        padding: [8, 12],
         textStyle: { color: p.ink, fontFamily: p.mono, fontSize: 12 },
+        valueFormatter: function (v) {
+          return fmtVal(v, unit, false);
+        },
       },
       legend: {
         top: 0,
         left: 0,
+        itemWidth: 14,
+        itemHeight: 8,
+        itemGap: 16,
         textStyle: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
       },
-      grid: { left: 48, right: isHorizontalBar ? 42 : 18, top: 38, bottom: 32, containLabel: true },
+      grid: {
+        left: 16,
+        right: isHorizontalBar ? 54 : 18,
+        top: showBarLabels && !isHorizontalBar ? 44 : 38,
+        bottom: 24,
+        containLabel: true,
+      },
       xAxis: isHorizontalBar ? valAxis : catAxis,
       yAxis: isHorizontalBar ? catAxis : valAxis,
       series: eSeries,
@@ -169,13 +235,11 @@
   function initAll() {
     document.querySelectorAll(".js-meridian-chart").forEach(renderChartEl);
 
-    // Watch data-theme changes on <html> to re-theme charts seamlessly
     new MutationObserver(() => refreshAllThemes()).observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
     });
 
-    // Chart tab switcher on Dossier detail page
     document.addEventListener("click", (e) => {
       const tab = e.target.closest(".js-chart-tab");
       if (tab) {

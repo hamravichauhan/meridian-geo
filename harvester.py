@@ -33,7 +33,7 @@ _BOILERPLATE_PATTERNS = (
     re.compile(r"click here to read [^.\n]+", re.IGNORECASE),
 )
 
-# Routine low-signal items, corporate M&A & local bank clerk admin fluff
+# Routine low-signal items, corporate M&A, fishing quotas & local bank clerk admin fluff
 _NOISE_TITLE_RE = re.compile(
     r"\b("
     r"travel\s+advice|foreign\s+travel\s+advice|weekly\s+calendar|media\s+advisory|"
@@ -44,6 +44,7 @@ _NOISE_TITLE_RE = re.compile(
     r"fednow|instant\s+payments\s+infrastructure|credit\s+unions?\s+to\s+use\s+intermediaries|"
     r"enforcement\s+action\s+with\s+former\s+employee|prohibition\s+order|former\s+employee\s+of|"
     r"termination\s+of\s+enforcement|written\s+agreement\s+with\s+.*bank|"
+    r"approval\s+of\s+application\s+by|bank\s+holding\s+company|fishing\s+opportunities|total\s+allowable\s+catches|"
     r"call\s+for\s+papers|minutes\s+of\s+the\s+meeting|appoints\s+new\s+director|"
     r"supervisory\s+board\s+chair|commemorative\s+coin|"
     r"horoscope|celebrity|box\s+office|cricket\s+score|football\s+match|weather\s+forecast|obituary"

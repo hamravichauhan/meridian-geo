@@ -149,6 +149,37 @@ class TestPhase13WitsCalendarDeskAndRanking(unittest.TestCase):
         self.assertIn('id="compareForm"', cmp_p.text)
         self.assertIn("a=USA&amp;b=IND", cmp_p.text)
 
+    def test_04_natural_earth_geojson_signal_filter_and_decluttered_nav(self):
+        from fastapi.testclient import TestClient
+        import app as meridian_app
+
+        # 1. Bundled Natural Earth 110m vector world map present & valid
+        geo_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "world_110m.json")
+        self.assertTrue(os.path.exists(geo_path))
+        with open(geo_path, "r", encoding="utf-8") as fp:
+            geo = json.load(fp)
+        isos = {f["id"] for f in geo.get("features", [])}
+        self.assertGreaterEqual(len(isos), 170)
+        for req_iso in ("IND", "USA", "CHN", "RUS", "IRN", "UKR", "GBR", "DEU", "BRA", "JPN", "AUS"):
+            self.assertIn(req_iso, isos)
+
+        # 2. Final signal noise filter blocks fishing quotas & domestic bank holding approvals
+        self.assertTrue(bool(harvester._NOISE_TITLE_RE.search("EU and United Kingdom agree 2027 fishing opportunities worth more than 1.55 billion")))
+        self.assertTrue(bool(harvester._NOISE_TITLE_RE.search("Federal Reserve Board announces approval of application by First Bancorp")))
+
+        # 3. Decluttered nav & real map UI & trust masthead
+        client = TestClient(meridian_app.app)
+        home = client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertIn("trust-masthead", home.text)
+        self.assertNotIn('href="/calendar" class="nav-link', home.text)
+        self.assertNotIn('href="/desk" class="btn', home.text)
+
+        mp = client.get("/map")
+        self.assertEqual(mp.status_code, 200)
+        self.assertIn("/static/world_110m.json", mp.text)
+        self.assertIn('id="mapZoomIn"', mp.text)
+
 
 if __name__ == "__main__":
     unittest.main()

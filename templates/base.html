@@ -43,13 +43,11 @@
             <a href="/daily" class="nav-link {% if active_nav == 'daily' %}active{% endif %}" {% if active_nav == 'daily' %}aria-current="page"{% endif %}>Daily</a>
             <a href="/map" class="nav-link {% if active_nav == 'map' %}active{% endif %}" {% if active_nav == 'map' %}aria-current="page"{% endif %}>Map</a>
             <a href="/compare" class="nav-link {% if active_nav == 'compare' %}active{% endif %}" {% if active_nav == 'compare' %}aria-current="page"{% endif %}>Compare</a>
-            <a href="/countries" class="nav-link {% if active_nav == 'countries' %}active{% endif %}" {% if active_nav == 'countries' %}aria-current="page"{% endif %}>Countries</a>
             <a href="/watcher" class="nav-link {% if active_nav == 'watcher' %}active{% endif %}" {% if active_nav == 'watcher' %}aria-current="page"{% endif %}>Watcher</a>
         </nav>
 
         <div class="nav-actions">
             <button type="button" id="openCmdBtn" class="btn sm" title="Quick search (Press / or Cmd+K)" aria-label="Quick search">Search /</button>
-            <a href="/desk" class="btn sm {% if active_nav == 'desk' %}primary{% endif %}" title="Saved briefs and pinned countries">My Desk</a>
             <button type="button" id="themeToggleBtn" class="btn" title="Switch color theme" aria-pressed="false">Dark</button>
         </div>
     </div>
@@ -59,10 +57,8 @@
             <nav class="chip-strip" aria-label="Mobile navigation">
                 <a href="/" class="chip {% if active_nav == 'briefs' %}active{% endif %}">World</a>
                 <a href="/daily" class="chip {% if active_nav == 'daily' %}active{% endif %}">Daily</a>
-                <a href="/calendar" class="chip {% if active_nav == 'calendar' %}active{% endif %}">Calendar</a>
                 <a href="/map" class="chip {% if active_nav == 'map' %}active{% endif %}">Map</a>
                 <a href="/compare" class="chip {% if active_nav == 'compare' %}active{% endif %}">Compare</a>
-                <a href="/desk" class="chip {% if active_nav == 'desk' %}active{% endif %}">My Desk</a>
                 <a href="/countries" class="chip {% if active_nav == 'countries' %}active{% endif %}">Countries</a>
                 <a href="/watcher" class="chip {% if active_nav == 'watcher' %}active{% endif %}">Watcher</a>
             </nav>
@@ -79,12 +75,9 @@
         <span class="mono">MERIDIAN — INDEPENDENT GEOPOLITICAL INTELLIGENCE</span>
         <span class="mono" style="display:flex; gap:16px; flex-wrap:wrap;">
             <a href="/daily" style="text-decoration:underline;">Daily Brief</a>
-            <a href="/calendar" style="text-decoration:underline;">Calendar</a>
             <a href="/map" style="text-decoration:underline;">Risk Map</a>
             <a href="/compare" style="text-decoration:underline;">Compare</a>
-            <a href="/desk" style="text-decoration:underline;">My Desk</a>
             <a href="/countries" style="text-decoration:underline;">Countries</a>
-            <a href="/arcs" style="text-decoration:underline;">Story Arcs</a>
             <a href="/watcher" style="text-decoration:underline;">URL Watcher</a>
             <a href="/methodology" style="text-decoration:underline;">Methodology</a>
             <a href="/rss.xml" style="text-decoration:underline;">RSS</a>
@@ -105,11 +98,10 @@
             <div class="mono muted" style="font-size:11.5px; margin-bottom:8px;">QUICK JUMPS</div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <a href="/daily" class="chip">60-Sec Daily Brief</a>
-                <a href="/calendar" class="chip">Upcoming Calendar</a>
                 <a href="/map" class="chip">Chokepoint Map</a>
                 <a href="/compare?a=IND&amp;b=USA" class="chip">Compare India vs US</a>
                 <a href="/compare?a=IND&amp;b=CHN" class="chip">Compare India vs China</a>
-                <a href="/desk" class="chip">My Desk</a>
+                <a href="/countries" class="chip">Country Hubs</a>
             </div>
         </div>
     </div>
