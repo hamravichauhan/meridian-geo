@@ -33,16 +33,19 @@ _BOILERPLATE_PATTERNS = (
     re.compile(r"click here to read [^.\n]+", re.IGNORECASE),
 )
 
-# Routine low-signal items & domestic administrative fluff that never belong on a geopolitical brief
+# Routine low-signal items, corporate M&A & local bank clerk admin fluff
 _NOISE_TITLE_RE = re.compile(
     r"\b("
     r"travel\s+advice|foreign\s+travel\s+advice|weekly\s+calendar|media\s+advisory|"
     r"remarks\s+by\s+president|press\s+conference\s+following|statement\s+by\s+president|"
-    r"unconditionally\s+approves\s+.*\bacquisition\b|approves\s+acquisition\s+of|"
-    r"commission\s+clears|joint\s+control\s+of|euro\s+banknotes?|design\s+for\s+new\s+euro|"
-    r"decisions\s+taken\s+by\s+the\s+governing\s+council|fednow|instant\s+payments\s+infrastructure|"
-    r"credit\s+unions?\s+to\s+use\s+intermediaries|call\s+for\s+papers|minutes\s+of\s+the\s+meeting|"
-    r"appoints\s+new\s+director|supervisory\s+board\s+chair|commemorative\s+coin|"
+    r"approves\s+.*\bacquisition\b|approves\s+acquisition\s+of|subject\s+to\s+conditions|"
+    r"commission\s+clears|joint\s+control\s+of|sole\s+control\s+of|creation\s+of\s+a\s+joint\s+venture|"
+    r"euro\s+banknotes?|design\s+for\s+new\s+euro|decisions\s+taken\s+by\s+the\s+governing\s+council|"
+    r"fednow|instant\s+payments\s+infrastructure|credit\s+unions?\s+to\s+use\s+intermediaries|"
+    r"enforcement\s+action\s+with\s+former\s+employee|prohibition\s+order|former\s+employee\s+of|"
+    r"termination\s+of\s+enforcement|written\s+agreement\s+with\s+.*bank|"
+    r"call\s+for\s+papers|minutes\s+of\s+the\s+meeting|appoints\s+new\s+director|"
+    r"supervisory\s+board\s+chair|commemorative\s+coin|"
     r"horoscope|celebrity|box\s+office|cricket\s+score|football\s+match|weather\s+forecast|obituary"
     r")\b",
     re.IGNORECASE,

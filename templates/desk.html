@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}My Desk — Saved Briefs &amp; Country Watchlist — Meridian{% endblock %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/">World</a>
+    <span aria-hidden="true">&rsaquo;</span>
+    <span>My Desk</span>
+</nav>
+
+<section style="margin-bottom:24px;">
+    <div class="mono accent-text" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em; margin-bottom:6px;">
+        PERSONAL INTELLIGENCE WORKSTATION · STORED LOCALLY IN YOUR BROWSER
+    </div>
+    <h1 style="font-size:var(--text-2xl); margin-bottom:8px;">My Desk</h1>
+    <p class="muted" style="max-width:740px; margin:0;">
+        Pin the countries you monitor daily and access your saved intelligence briefs — zero account or login required.
+    </p>
+</section>
+
+<!-- Pin Countries Watchlist -->
+<section class="card" style="margin-bottom:24px;" aria-label="Pinned countries watchlist">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h2 style="font-size:18px; margin:0;">Pinned Countries Watchlist</h2>
+        <span class="mono muted" style="font-size:11.5px;">Click to pin/unpin</span>
+    </div>
+    <div class="chip-strip" id="pinCountryStrip" style="margin-bottom:14px;">
+        {% for iso, nm in quick_countries %}
+        <button type="button" class="chip js-pin-country" data-iso="{{ iso }}">{{ nm }} ({{ iso }})</button>
+        {% endfor %}
+    </div>
+    <div id="pinnedFeed" class="brief-grid"></div>
+</section>
+
+<!-- Saved / Bookmarked Briefs -->
+<section class="card" aria-label="Saved briefs">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <h2 style="font-size:18px; margin:0;">Saved Briefs</h2>
+        <button type="button" id="clearSavedBtn" class="btn sm">Clear Saved</button>
+    </div>
+    <div id="savedBriefsList" style="display:flex; flex-direction:column; gap:10px;"></div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var PINS_KEY = 'meridian_pinned_countries';
+    var SAVED_KEY = 'meridian_saved_briefs';
+
+    function esc(s) {
+        return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function getPins() {
+        try {
+            var p = JSON.parse(localStorage.getItem(PINS_KEY) || '["IND","USA","CHN"]');
+            return Array.isArray(p) ? p : ['IND', 'USA'];
+        } catch (e) { return ['IND', 'USA']; }
+    }
+    function setPins(arr) { localStorage.setItem(PINS_KEY, JSON.stringify(arr)); }
+
+    function getSaved() {
+        try {
+            var s = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+            return Array.isArray(s) ? s : [];
+        } catch (e) { return []; }
+    }
+
+    async function renderPinnedFeed() {
+        var pins = getPins();
+        document.querySelectorAll('.js-pin-country').forEach(function (btn) {
+            btn.classList.toggle('active', pins.indexOf(btn.getAttribute('data-iso')) !== -1);
+        });
+        var box = document.getElementById('pinnedFeed');
+        if (!box) return;
+        if (!pins.length) {
+            box.innerHTML = '<div class="muted" style="font-size:14px;">Pin one or more countries above to track live briefs here.</div>';
+            return;
+        }
+        box.innerHTML = '<div class="mono muted" style="font-size:12px;">Loading watchlist briefs...</div>';
+        try {
+            var res = await fetch('/api/v1/dossiers?limit=40');
+            var data = await res.json();
+            var matched = (data.dossiers || []).filter(function (d) {
+                return (d.countries || []).some(function (c) { return pins.indexOf(c) !== -1; });
+            }).slice(0, 8);
+            if (!matched.length) {
+                box.innerHTML = '<div class="muted" style="font-size:14px;">No active briefs match your pinned countries right now.</div>';
+                return;
+            }
+            box.innerHTML = matched.map(function (d) {
+                return '<article class="card" style="padding:14px;">' +
+                    '<div class="mono muted" style="font-size:11px; margin-bottom:4px;">Impact ' + esc(d.impact_score) + '/100 · ' + esc(d.event_date) + '</div>' +
+                    '<h3 style="font-size:15.5px; margin:0 0 6px;"><a href="/brief/' + encodeURIComponent(d.slug) + '" style="text-decoration:underline;">' + esc(d.title) + '</a></h3>' +
+                    '<div class="mono muted" style="font-size:11px;">' + (d.countries || []).join(' · ') + '</div>' +
+                    '</article>';
+            }).join('');
+        } catch (e) {
+            box.innerHTML = '<div class="muted">Could not load watchlist feed.</div>';
+        }
+    }
+
+    function renderSaved() {
+        var box = document.getElementById('savedBriefsList');
+        if (!box) return;
+        var items = getSaved();
+        if (!items.length) {
+            box.innerHTML = '<div class="muted" style="font-size:14px;">No saved briefs yet. Click <strong>Save Brief</strong> on any intelligence report to bookmark it here.</div>';
+            return;
+        }
+        box.innerHTML = items.map(function (it) {
+            return '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-top:1px dashed var(--line);">' +
+                '<div><a href="/brief/' + encodeURIComponent(it.slug) + '" style="font-weight:600; text-decoration:underline;">' + esc(it.title) + '</a>' +
+                '<div class="mono muted" style="font-size:11px; margin-top:2px;">' + esc(it.date || '') + '</div></div>' +
+                '<button type="button" class="btn sm js-remove-saved" data-slug="' + esc(it.slug) + '">Remove</button>' +
+                '</div>';
+        }).join('');
+        box.querySelectorAll('.js-remove-saved').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var sl = b.getAttribute('data-slug');
+                var next = getSaved().filter(function (x) { return x.slug !== sl; });
+                localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+                renderSaved();
+            });
+        });
+    }
+
+    document.querySelectorAll('.js-pin-country').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var iso = btn.getAttribute('data-iso');
+            var pins = getPins();
+            var i = pins.indexOf(iso);
+            if (i === -1) pins.push(iso);
+            else pins.splice(i, 1);
+            setPins(pins);
+            renderPinnedFeed();
+        });
+    });
+
+    var clr = document.getElementById('clearSavedBtn');
+    if (clr) {
+        clr.addEventListener('click', function () {
+            localStorage.setItem(SAVED_KEY, '[]');
+            renderSaved();
+        });
+    }
+
+    renderPinnedFeed();
+    renderSaved();
+})();
+</script>
+{% endblock %}

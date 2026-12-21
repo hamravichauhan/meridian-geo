@@ -23,6 +23,7 @@ import deep_analysis
 import facts as _facts
 import visuals
 from connectors.bis import fetch_bis_policy_rates
+from connectors.commodities import fetch_fx_series
 from connectors.comtrade import fetch_bilateral_trade
 from connectors.imf import fetch_imf_indicator
 from connectors.portwatch import CHOKEPOINT_MAP, fetch_chokepoint_transits
@@ -115,9 +116,16 @@ def build_country_comparison(
     res_mil: Dict[str, Any] = {"facts": [], "series": []}
     res_en: Dict[str, Any] = {"facts": [], "series": []}
     res_bis: Dict[str, Any] = {"facts": [], "series": []}
+    res_fx: Dict[str, Any] = {"facts": [], "series": []}
+
+    fx_curs = []
+    for c_iso in (a, b):
+        cur = str(_cfg.COUNTRY_REGISTRY.get(c_iso, {}).get("currency", ""))
+        if cur and cur != "USD" and cur not in fx_curs:
+            fx_curs.append(cur)
 
     if fetch_live:
-        with ThreadPoolExecutor(max_workers=5) as pool:
+        with ThreadPoolExecutor(max_workers=6) as pool:
             f_trade = pool.submit(fetch_bilateral_trade, a, b, db_path=db_path)
             f_gdp = pool.submit(fetch_imf_indicator, [a, b], "NGDP_RPCH", db_path=db_path)
             f_inf = pool.submit(fetch_imf_indicator, [a, b], "PCPIPCH", db_path=db_path)
@@ -125,10 +133,14 @@ def build_country_comparison(
             f_mil = pool.submit(fetch_worldbank_indicator, [a, b], "MS.MIL.XPND.GD.ZS", db_path=db_path)
             f_en = pool.submit(fetch_worldbank_indicator, [a, b], "EG.IMP.CONS.ZS", db_path=db_path)
             f_bis = pool.submit(fetch_bis_policy_rates, [a, b], db_path=db_path)
-            for name_ref, fut in (
+            f_fx = pool.submit(fetch_fx_series, fx_curs, years=5, base="USD", db_path=db_path) if fx_curs else None
+            jobs = [
                 ("trade", f_trade), ("gdp", f_gdp), ("inf", f_inf),
                 ("debt", f_debt), ("mil", f_mil), ("en", f_en), ("bis", f_bis),
-            ):
+            ]
+            if f_fx is not None:
+                jobs.append(("fx", f_fx))
+            for name_ref, fut in jobs:
                 try:
                     val = fut.result(timeout=16)
                     if name_ref == "trade":
@@ -145,18 +157,34 @@ def build_country_comparison(
                         res_en = val
                     elif name_ref == "bis":
                         res_bis = val
+                    elif name_ref == "fx":
+                        res_fx = val
                 except Exception:
                     pass
 
-    def _pair_row(label: str, fact_list: Sequence[Dict[str, Any]], dataset: str, default_url: str) -> Optional[Dict[str, str]]:
+    def _pair_row(label: str, fact_list: Sequence[Dict[str, Any]], dataset: str, default_url: str, lower_better: bool = False) -> Optional[Dict[str, str]]:
         fa = next((f for f in fact_list if str(f.get("country_iso3", "")).upper() == a), None)
         fb = next((f for f in fact_list if str(f.get("country_iso3", "")).upper() == b), None)
         if not fa and not fb:
             return None
+        spread = "—"
+        try:
+            if fa and fb and fa.get("raw_value") is not None and fb.get("raw_value") is not None:
+                va = float(fa["raw_value"])
+                vb = float(fb["raw_value"])
+                diff = va - vb
+                if abs(diff) < 0.05:
+                    spread = "Roughly even"
+                else:
+                    leader = name_a if diff > 0 else name_b
+                    spread = f"{leader} +{abs(diff):.1f} pts higher"
+        except Exception:
+            spread = "—"
         return {
             "metric": label,
             "val_a": str(fa["metric_value"]) if fa else "—",
             "val_b": str(fb["metric_value"]) if fb else "—",
+            "spread": spread,
             "period": str((fa or fb).get("period", "")),
             "dataset": str((fa or fb).get("dataset_name", dataset)),
             "safe_url": db.sanitize_http_url((fa or fb).get("source_url", default_url)),
@@ -183,8 +211,8 @@ def build_country_comparison(
             "bar",
             res_trade.get("unit", "USD Billions"),
             res_trade.get("series") or [],
-            res_trade.get("dataset_name", "UN Comtrade"),
-            res_trade.get("source_url", "https://comtradeplus.un.org/"),
+            res_trade.get("dataset_name", "World Bank WITS"),
+            res_trade.get("source_url", "https://wits.worldbank.org/"),
         ),
         (
             "policy_rates",
@@ -203,6 +231,15 @@ def build_country_comparison(
             res_gdp.get("series") or [],
             res_gdp.get("dataset_name", "IMF World Economic Outlook"),
             res_gdp.get("source_url", "https://www.imf.org/external/datamapper/"),
+        ),
+        (
+            "fx_compare",
+            res_fx.get("title") or f"Currency Move vs USD ({name_a} / {name_b})",
+            "line",
+            res_fx.get("unit", "Index (Start = 100)"),
+            res_fx.get("series") or [],
+            res_fx.get("dataset_name", "ECB / Frankfurter FX"),
+            res_fx.get("source_url", "https://www.frankfurter.app/"),
         ),
     ):
         if series:
@@ -261,10 +298,83 @@ def build_country_comparison(
         "name_a": name_a,
         "name_b": name_b,
         "trade_facts": res_trade.get("facts") or [],
+        "trade_balance_label": str(res_trade.get("balance_label") or ""),
+        "trade_balance_value": str(res_trade.get("balance_value") or ""),
+        "trade_period": str(res_trade.get("latest_period") or ""),
         "rows": rows,
-        "charts": charts[:3],
+        "charts": charts[:4],
         "shared_briefs": shared_briefs,
     }
+
+
+# ---------------------------------------------------------------------------
+# 6. Forward-Looking Geopolitical Calendar (`/calendar`)
+# ---------------------------------------------------------------------------
+def build_geopolitical_calendar(*, limit: int = 30, db_path: str = "") -> List[Dict[str, Any]]:
+    """
+    Aggregates verified upcoming milestones, tariff deadlines, policy reviews,
+    and official watch-triggers extracted across active Meridian dossiers.
+    """
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT slug, title, pillar, countries_json, event_date, impact_score, impact_matrix_json
+            FROM dossiers
+            WHERE status = 'active'
+            ORDER BY impact_score DESC, event_date DESC
+            LIMIT 120
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+
+    events: List[Dict[str, Any]] = []
+    seen = set()
+    for r in rows:
+        d = dict(r)
+        try:
+            im = json.loads(str(d.get("impact_matrix_json") or "{}"))
+        except Exception:
+            im = {}
+        try:
+            cs = [str(c).upper() for c in json.loads(str(d.get("countries_json") or "[]"))]
+        except Exception:
+            cs = []
+        triggers = im.get("watch_triggers") or []
+        for trig in triggers:
+            if not isinstance(trig, dict):
+                continue
+            ev_txt = " ".join(str(trig.get("event") or "").split()).strip()
+            dt_str = str(trig.get("date") or "Upcoming").strip()
+            if not ev_txt:
+                continue
+            sig = f"{dt_str.lower()}|{ev_txt.lower()[:60]}"
+            if sig in seen:
+                continue
+            seen.add(sig)
+            is_dated = bool(dt_str[:4].isdigit() or any(m in dt_str.lower() for m in ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec", "q1", "q2", "q3", "q4")))
+            events.append({
+                "date": dt_str,
+                "is_dated": is_dated,
+                "event": ev_txt,
+                "brief_slug": str(d["slug"]),
+                "brief_title": str(d["title"]),
+                "pillar": str(d["pillar"]),
+                "pillar_label": str(_cfg.PILLARS.get(str(d["pillar"]), {}).get("short", str(d["pillar"]).title())),
+                "countries": cs[:3],
+                "impact_score": int(d.get("impact_score") or 0),
+                "safe_url": db.sanitize_http_url(trig.get("url", "")),
+            })
+            if len(events) >= limit:
+                break
+        if len(events) >= limit:
+            break
+
+    # Put explicit dated milestones first, then ongoing official watchpoints by impact
+    events.sort(key=lambda e: (0 if e["is_dated"] else 1, -e["impact_score"], e["date"]))
+    return events
 
 
 # ---------------------------------------------------------------------------

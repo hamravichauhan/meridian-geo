@@ -63,6 +63,7 @@
                 {% if not deep_is_persisted %}
                 <button type="button" id="deepenBtn" class="btn sm primary">Deepen Full-Text Report</button>
                 {% endif %}
+                <button type="button" id="saveBriefBtn" class="btn sm">Save Brief</button>
                 <button type="button" id="copyMdBtn" class="btn sm">Copy Markdown</button>
                 <button type="button" id="copyCiteBtn" class="btn sm">Copy Citation</button>
                 <button type="button" id="printBriefBtn" class="btn sm">Print / PDF</button>
@@ -554,7 +555,30 @@
         return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
-    // 1. Export Pack Toolbar (Markdown, Citation, Print/PDF, On-Demand Deepen)
+    // 1. Export Pack & Bookmark Toolbar (Save Brief, Markdown, Citation, Print/PDF, On-Demand Deepen)
+    var saveBtn = document.getElementById('saveBriefBtn');
+    if (saveBtn) {
+        var SAVED_KEY = 'meridian_saved_briefs';
+        function loadSaved() {
+            try { var arr = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); return Array.isArray(arr) ? arr : []; }
+            catch (e) { return []; }
+        }
+        function syncSaveBtn() {
+            var exists = loadSaved().some(function (x) { return x.slug === slug; });
+            saveBtn.textContent = exists ? 'Saved' : 'Save Brief';
+            saveBtn.classList.toggle('active', exists);
+        }
+        saveBtn.addEventListener('click', function () {
+            var arr = loadSaved();
+            var idx = arr.findIndex(function (x) { return x.slug === slug; });
+            if (idx === -1) arr.unshift({ slug: slug, title: briefTitle, date: eventDate });
+            else arr.splice(idx, 1);
+            localStorage.setItem(SAVED_KEY, JSON.stringify(arr.slice(0, 50)));
+            syncSaveBtn();
+        });
+        syncSaveBtn();
+    }
+
     var copyMdBtn = document.getElementById('copyMdBtn');
     if (copyMdBtn) {
         copyMdBtn.addEventListener('click', async function () {

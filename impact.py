@@ -17,13 +17,20 @@ from db import get_db_connection, init_db
 
 _HARD_SHOCK_RE = re.compile(
     r"\b("
-    r"tariff|tariffs|sanction|sanctions|embargo|export\s+control|export\s+ban|chip\s+ban|"
+    r"tariff|tariffs|additional\s+duties|sanction|sanctions|embargo|export\s+control|export\s+ban|chip\s+ban|"
     r"interest\s+rate|rate\s+hike|rate\s+cut|sovereign\s+default|debt\s+crisis|bailout|"
     r"oil\s+cut|opec\+?|pipeline\s+(?:attack|outage|halt|sabotage)|lng\s+ban|"
-    r"missile|airstrike|blockade|seize[ds]?|tanker\s+attack|border\s+clash|ceasefire|"
+    r"missile|airstrike|blockade|seize[ds]?|tanker\s+attack|ships?\s+attacked|shipping\s+security|"
+    r"border\s+clash|ceasefire|accession\s+negotiations|free\s+trade\s+agreement|"
     r"executive\s+order|emergency\s+duty|trade\s+war|retaliatory|asset\s+freeze|"
     r"nuclear|enrichment|security\s+pact|defense\s+pact|defence\s+pact|arms\s+deal"
     r")\b",
+    re.IGNORECASE,
+)
+
+_ROUTINE_RENEWAL_RE = re.compile(
+    r"\b(upholds\s+restrictive\s+measures\s+for\s+another\s+year|extends\s+restrictive\s+measures\s+for\s+another\s+year|"
+    r"renew[sd]?\s+for\s+another\s+year|enforcement\s+action\s+with\s+former\s+employee)\b",
     re.IGNORECASE,
 )
 
@@ -95,6 +102,8 @@ def compute_dossier_impact(
     # Axis 3: Major Economy / Maritime Chokepoint Weight (0–25)
     major_hits = len(countries & _cfg.MAJOR_POWERS)
     choke_hits = sum(1 for cp in _cfg.CHOKEPOINTS if cp in blob)
+    if any(k in blob for k in ("gulf shipping", "persian gulf", "arabian sea", "ships attacked")):
+        choke_hits += 1
     geo_weight = min(25, major_hits * 10 + choke_hits * 15)
 
     # Axis 4: Hard Policy / Shock Action (0–25)
@@ -112,6 +121,10 @@ def compute_dossier_impact(
         shock = 3
 
     total = max(0, min(100, corrob + official + geo_weight + shock))
+    # Cap routine 1-year minor-country sanction renewals (e.g. EU Council routine renewal on non-G20)
+    # so they never outrank live maritime attacks, G20 trade deals, or multi-region crises.
+    if _ROUTINE_RENEWAL_RE.search(blob) and major_hits <= 1 and choke_hits == 0:
+        total = min(total, 52)
     tier = "HIGH" if total >= 60 else ("MEDIUM" if total >= 35 else "LOW")
 
     return {

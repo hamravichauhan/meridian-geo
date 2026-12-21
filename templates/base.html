@@ -48,10 +48,8 @@
         </nav>
 
         <div class="nav-actions">
-            <span class="counter-pill" title="Active verified geopolitical briefs">
-                <span class="status-dot" aria-hidden="true"></span>
-                <strong style="color:var(--ink);">{{ stats.dossiers }}</strong> briefs
-            </span>
+            <button type="button" id="openCmdBtn" class="btn sm" title="Quick search (Press / or Cmd+K)" aria-label="Quick search">Search /</button>
+            <a href="/desk" class="btn sm {% if active_nav == 'desk' %}primary{% endif %}" title="Saved briefs and pinned countries">My Desk</a>
             <button type="button" id="themeToggleBtn" class="btn" title="Switch color theme" aria-pressed="false">Dark</button>
         </div>
     </div>
@@ -61,10 +59,11 @@
             <nav class="chip-strip" aria-label="Mobile navigation">
                 <a href="/" class="chip {% if active_nav == 'briefs' %}active{% endif %}">World</a>
                 <a href="/daily" class="chip {% if active_nav == 'daily' %}active{% endif %}">Daily</a>
+                <a href="/calendar" class="chip {% if active_nav == 'calendar' %}active{% endif %}">Calendar</a>
                 <a href="/map" class="chip {% if active_nav == 'map' %}active{% endif %}">Map</a>
                 <a href="/compare" class="chip {% if active_nav == 'compare' %}active{% endif %}">Compare</a>
+                <a href="/desk" class="chip {% if active_nav == 'desk' %}active{% endif %}">My Desk</a>
                 <a href="/countries" class="chip {% if active_nav == 'countries' %}active{% endif %}">Countries</a>
-                <a href="/arcs" class="chip {% if active_nav == 'arcs' %}active{% endif %}">Story Arcs</a>
                 <a href="/watcher" class="chip {% if active_nav == 'watcher' %}active{% endif %}">Watcher</a>
             </nav>
         </div>
@@ -80,8 +79,10 @@
         <span class="mono">MERIDIAN — INDEPENDENT GEOPOLITICAL INTELLIGENCE</span>
         <span class="mono" style="display:flex; gap:16px; flex-wrap:wrap;">
             <a href="/daily" style="text-decoration:underline;">Daily Brief</a>
+            <a href="/calendar" style="text-decoration:underline;">Calendar</a>
             <a href="/map" style="text-decoration:underline;">Risk Map</a>
             <a href="/compare" style="text-decoration:underline;">Compare</a>
+            <a href="/desk" style="text-decoration:underline;">My Desk</a>
             <a href="/countries" style="text-decoration:underline;">Countries</a>
             <a href="/arcs" style="text-decoration:underline;">Story Arcs</a>
             <a href="/watcher" style="text-decoration:underline;">URL Watcher</a>
@@ -90,6 +91,29 @@
         </span>
     </div>
 </footer>
+
+<!-- Instant Terminal Command Palette (Press / or Cmd+K) -->
+<div id="cmdOverlay" class="cmd-overlay" hidden aria-modal="true" role="dialog" aria-label="Quick search">
+    <div class="cmd-modal">
+        <div style="display:flex; gap:8px; align-items:center; border-bottom:1px solid var(--line); padding:12px 14px;">
+            <span class="mono accent-text" style="font-weight:700;">&gt;</span>
+            <label for="cmdInput" class="sr-only">Search briefs, countries, or type two countries to compare</label>
+            <input id="cmdInput" type="text" placeholder="Search briefs, Hormuz, sanctions, or type 'India China' to compare..." style="border:none; flex:1; background:transparent; padding:4px; font-size:15px;">
+            <button type="button" id="closeCmdBtn" class="btn sm">Esc</button>
+        </div>
+        <div id="cmdResults" style="max-height:360px; overflow-y:auto; padding:10px 14px;">
+            <div class="mono muted" style="font-size:11.5px; margin-bottom:8px;">QUICK JUMPS</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="/daily" class="chip">60-Sec Daily Brief</a>
+                <a href="/calendar" class="chip">Upcoming Calendar</a>
+                <a href="/map" class="chip">Chokepoint Map</a>
+                <a href="/compare?a=IND&amp;b=USA" class="chip">Compare India vs US</a>
+                <a href="/compare?a=IND&amp;b=CHN" class="chip">Compare India vs China</a>
+                <a href="/desk" class="chip">My Desk</a>
+            </div>
+        </div>
+    </div>
+</div>
 
 <script>
     (function () {
@@ -112,6 +136,71 @@
             });
         }
         syncBtn();
+
+        // Command Palette (Cmd+K / Ctrl+K / /)
+        var overlay = document.getElementById('cmdOverlay');
+        var cmdIn = document.getElementById('cmdInput');
+        var cmdRes = document.getElementById('cmdResults');
+        var openBtn = document.getElementById('openCmdBtn');
+        var closeBtn = document.getElementById('closeCmdBtn');
+        var C_MAP = {
+            india: 'IND', ind: 'IND', us: 'USA', usa: 'USA', china: 'CHN', chn: 'CHN',
+            eu: 'EUR', europe: 'EUR', russia: 'RUS', rus: 'RUS', iran: 'IRN', irn: 'IRN',
+            japan: 'JPN', jpn: 'JPN', uk: 'GBR', britain: 'GBR', israel: 'ISR',
+            ukraine: 'UKR', saudi: 'SAU', brazil: 'BRA', taiwan: 'TWN', australia: 'AUS'
+        };
+        function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+        function openCmd() {
+            if (!overlay) return;
+            overlay.hidden = false;
+            if (cmdIn) { cmdIn.value = ''; cmdIn.focus(); }
+        }
+        function closeCmd() { if (overlay) overlay.hidden = true; }
+        if (openBtn) openBtn.addEventListener('click', openCmd);
+        if (closeBtn) closeBtn.addEventListener('click', closeCmd);
+        if (overlay) overlay.addEventListener('click', function (e) { if (e.target === overlay) closeCmd(); });
+        document.addEventListener('keydown', function (e) {
+            var tag = (e.target && e.target.tagName || '').toLowerCase();
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+            else if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && tag !== 'select') { e.preventDefault(); openCmd(); }
+            else if (e.key === 'Escape') { closeCmd(); }
+        });
+
+        var timer = null;
+        if (cmdIn && cmdRes) {
+            cmdIn.addEventListener('input', function () {
+                clearTimeout(timer);
+                var q = (cmdIn.value || '').trim();
+                if (!q) return;
+                timer = setTimeout(async function () {
+                    var html = '';
+                    var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+                    var matchedC = [];
+                    words.forEach(function (w) { if (C_MAP[w] && matchedC.indexOf(C_MAP[w]) === -1) matchedC.push(C_MAP[w]); });
+                    if (matchedC.length >= 2) {
+                        html += '<div style="margin-bottom:10px;"><a class="btn sm primary" href="/compare?a=' + matchedC[0] + '&b=' + matchedC[1] + '">Compare ' + matchedC[0] + ' vs ' + matchedC[1] + ' &rarr;</a></div>';
+                    } else if (matchedC.length === 1) {
+                        html += '<div style="margin-bottom:10px;"><a class="btn sm" href="/country/' + matchedC[0] + '">Open ' + matchedC[0] + ' Country Exposure Hub &rarr;</a></div>';
+                    }
+                    try {
+                        var r = await fetch('/api/v1/dossiers?q=' + encodeURIComponent(q) + '&limit=6');
+                        var d = await r.json();
+                        var list = d.dossiers || [];
+                        if (list.length) {
+                            html += '<div class="mono muted" style="font-size:11px; margin-bottom:6px;">MATCHING BRIEFS</div>';
+                            list.forEach(function (it) {
+                                html += '<a href="/brief/' + encodeURIComponent(it.slug) + '" style="display:block; padding:8px 4px; border-top:1px dashed var(--line); text-decoration:none;">' +
+                                    '<div style="font-weight:600; font-size:14px; color:var(--ink);">' + esc(it.title) + '</div>' +
+                                    '<div class="mono muted" style="font-size:11px;">Impact ' + esc(it.impact_score) + '/100 · ' + esc(it.event_date) + '</div></a>';
+                            });
+                        } else if (!html) {
+                            html = '<div class="muted" style="font-size:13.5px;">No briefs matched "' + esc(q) + '".</div>';
+                        }
+                    } catch (err) {}
+                    cmdRes.innerHTML = html;
+                }, 160);
+            });
+        }
     })();
 </script>
 {% block extra_js %}{% endblock %}

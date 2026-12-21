@@ -950,6 +950,39 @@ def world_map_page(request: Request):
     )
 
 
+@app.get("/calendar", response_class=HTMLResponse)
+def calendar_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "calendar.html",
+        {
+            "active_nav": "calendar",
+            "events": tools.build_geopolitical_calendar(limit=30),
+            "stats": _global_stats(),
+        },
+    )
+
+
+@app.get("/api/v1/calendar")
+def api_calendar():
+    return {"events": tools.build_geopolitical_calendar(limit=30)}
+
+
+@app.get("/desk", response_class=HTMLResponse)
+def my_desk_page(request: Request):
+    quick_isos = ("IND", "USA", "CHN", "EUR", "RUS", "IRN", "ISR", "SAU", "JPN", "TWN", "UKR", "GBR", "BRA", "AUS")
+    quick_countries = [(iso, str(_cfg.COUNTRY_REGISTRY[iso]["name"])) for iso in quick_isos if iso in _cfg.COUNTRY_REGISTRY]
+    return templates.TemplateResponse(
+        request,
+        "desk.html",
+        {
+            "active_nav": "desk",
+            "quick_countries": quick_countries,
+            "stats": _global_stats(),
+        },
+    )
+
+
 @app.get("/daily", response_class=HTMLResponse)
 def daily_digest_page(request: Request):
     return templates.TemplateResponse(
@@ -1025,8 +1058,10 @@ def sitemap_xml(request: Request):
     urls = [
         f"{base}/",
         f"{base}/daily",
+        f"{base}/calendar",
         f"{base}/map",
         f"{base}/compare",
+        f"{base}/desk",
         f"{base}/countries",
         f"{base}/arcs",
         f"{base}/watcher",

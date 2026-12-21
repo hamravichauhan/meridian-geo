@@ -20,19 +20,19 @@
     </div>
     <h1 style="font-size:var(--text-2xl); margin-bottom:8px;">{{ comp.name_a }} vs. {{ comp.name_b }}</h1>
     <p class="muted" style="max-width:740px; margin:0 0 16px;">
-        Side-by-side official bilateral trade, macro exposure, defense spending, central bank rates, and shared Meridian briefs.
+        Verified bilateral merchandise trade, central bank policy rates, macro exposure, defense spending, currency trajectory, and shared Meridian briefs.
     </p>
 
-    <form action="/compare" method="get" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+    <form id="compareForm" action="/compare" method="get" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
         <label for="cmpA" class="sr-only">First country</label>
-        <select id="cmpA" name="a" style="min-width:190px; font-family:var(--mono); font-size:13px;">
+        <select id="cmpA" name="a" style="min-width:180px; font-family:var(--mono); font-size:13px;">
             {% for iso, nm in all_countries %}
             <option value="{{ iso }}" {% if iso == comp.iso_a %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
             {% endfor %}
         </select>
-        <span class="mono muted" style="font-weight:700;">VS</span>
+        <a href="/compare?a={{ comp.iso_b }}&amp;b={{ comp.iso_a }}" class="btn sm" title="Swap countries" aria-label="Swap countries">&harr;</a>
         <label for="cmpB" class="sr-only">Second country</label>
-        <select id="cmpB" name="b" style="min-width:190px; font-family:var(--mono); font-size:13px;">
+        <select id="cmpB" name="b" style="min-width:180px; font-family:var(--mono); font-size:13px;">
             {% for iso, nm in all_countries %}
             <option value="{{ iso }}" {% if iso == comp.iso_b %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
             {% endfor %}
@@ -51,6 +51,7 @@
 
 {% if comp.trade_facts %}
 <section style="margin-bottom:24px;" aria-label="Bilateral trade snapshot">
+    <div class="mono muted" style="font-size:11.5px; font-weight:600; margin-bottom:8px;">BILATERAL MERCHANDISE TRADE ({{ comp.trade_period }})</div>
     <div class="story-nums-grid">
         {% for tf in comp.trade_facts[:3] %}
         <div class="kpi-tile">
@@ -59,6 +60,13 @@
             <span class="kpi-sub">{{ tf.period }} · {{ tf.dataset_name }}</span>
         </div>
         {% endfor %}
+        {% if comp.trade_balance_value %}
+        <div class="kpi-tile">
+            <span class="kpi-label">{{ comp.trade_balance_label }}</span>
+            <span class="kpi-value">{{ comp.trade_balance_value }}</span>
+            <span class="kpi-sub">Annual goods balance ({{ comp.trade_period }})</span>
+        </div>
+        {% endif %}
     </div>
 </section>
 {% endif %}
@@ -98,6 +106,7 @@
                     <th>Indicator</th>
                     <th><a href="/country/{{ comp.iso_a }}" style="text-decoration:underline;">{{ comp.name_a }}</a></th>
                     <th><a href="/country/{{ comp.iso_b }}" style="text-decoration:underline;">{{ comp.name_b }}</a></th>
+                    <th>Spread / Edge</th>
                     <th>Period</th>
                     <th>Dataset</th>
                 </tr>
@@ -108,6 +117,7 @@
                     <td data-label="Indicator">{{ row.metric }}</td>
                     <td data-label="{{ comp.name_a }}" class="mono" style="font-weight:700;">{{ row.val_a }}</td>
                     <td data-label="{{ comp.name_b }}" class="mono" style="font-weight:700;">{{ row.val_b }}</td>
+                    <td data-label="Spread" class="mono accent-text" style="font-size:12px;">{{ row.spread }}</td>
                     <td data-label="Period" class="mono muted">{{ row.period }}</td>
                     <td data-label="Dataset" class="mono muted">
                         {% if row.safe_url %}
@@ -149,4 +159,18 @@
     <div class="card muted">No active shared briefs directly linking both {{ comp.name_a }} and {{ comp.name_b }} right now. Explore each Country Hub above.</div>
     {% endif %}
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var form = document.getElementById('compareForm');
+    var a = document.getElementById('cmpA');
+    var b = document.getElementById('cmpB');
+    if (form && a && b) {
+        a.addEventListener('change', function () { form.submit(); });
+        b.addEventListener('change', function () { form.submit(); });
+    }
+})();
+</script>
 {% endblock %}
