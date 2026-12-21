@@ -360,6 +360,78 @@ input, select, textarea {
   text-transform: uppercase;
 }
 
+/* Global Pulse KPI Strip & Scannable Key Numbers */
+.pulse-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.kpi-tile {
+  background: var(--white);
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.kpi-tile:hover { border-color: var(--ink); }
+.kpi-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.kpi-value {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+}
+.kpi-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Impact Meter Bar */
+.impact-meter {
+  height: 4px;
+  width: 100%;
+  background: var(--watching-bar);
+  margin: 6px 0 10px;
+  overflow: hidden;
+}
+.impact-meter-fill { height: 100%; background: var(--accent); }
+.impact-meter-fill.medium { background: var(--partial); }
+
+/* Color-Coded 3-Horizon Cards */
+.horizon-immediate { border-left: 3px solid var(--accent); }
+.horizon-medium { border-left: 3px solid var(--partial); }
+.horizon-structural { border-left: 3px solid var(--kept); }
+
+/* Grounded Ask AI Analyst Panel */
+.ai-analyst-box {
+  background: var(--white);
+  border: 1px solid var(--line);
+  padding: 18px 20px;
+  margin-bottom: 24px;
+}
+.ai-output {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: var(--surface-subtle);
+  border-left: 3px solid var(--accent);
+  font-size: 14.5px;
+  line-height: 1.6;
+  display: none;
+}
+
 /* URL Watcher Diff Viewer */
 .diff-box {
   font-family: var(--mono);
@@ -388,6 +460,7 @@ input, select, textarea {
 /* Responsive Breakpoints */
 @media (max-width: 1024px) {
   .hero-grid, .matrix-grid { grid-template-columns: 1fr; }
+  .pulse-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 740px) {
@@ -395,6 +468,10 @@ input, select, textarea {
   .desktop-nav, .counter-pill { display: none; }
   .mobile-subnav { display: block; }
   .brief-grid, .split-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 420px) {
+  .pulse-strip { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {

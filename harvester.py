@@ -33,6 +33,17 @@ _BOILERPLATE_PATTERNS = (
     re.compile(r"click here to read [^.\n]+", re.IGNORECASE),
 )
 
+# Routine low-signal items that should never pollute geopolitical briefs
+_NOISE_TITLE_RE = re.compile(
+    r"\b("
+    r"travel\s+advice|foreign\s+travel\s+advice|weekly\s+calendar|media\s+advisory|"
+    r"unconditionally\s+approves\s+.*\bacquisition\b|approves\s+acquisition\s+of|"
+    r"joint\s+control\s+of|horoscope|celebrity|box\s+office|cricket\s+score|football\s+match|"
+    r"weather\s+forecast|obituary"
+    r")\b",
+    re.IGNORECASE,
+)
+
 _STOPWORDS = frozenset({
     "the", "a", "an", "and", "or", "for", "of", "to", "in", "on", "at", "by", "with",
     "from", "as", "is", "are", "was", "were", "be", "been", "has", "have", "had",
@@ -224,7 +235,7 @@ def parse_feed_content(
             continue
 
         title = clean_html_text(str(entry.get("title") or ""), max_chars=280)
-        if len(title) < 10:
+        if len(title) < 10 or _NOISE_TITLE_RE.search(title):
             continue
 
         raw_summary = str(entry.get("summary") or entry.get("description") or "")

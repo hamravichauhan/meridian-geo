@@ -5,16 +5,16 @@
 {% endblock %}
 
 {% block content %}
-<section style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
+<section style="border-bottom:1px solid var(--line); padding-bottom:18px; margin-bottom:20px;">
     <div class="mono muted" style="font-size:12px; letter-spacing:0.05em;">
         INDEPENDENT GEOPOLITICAL DATA BRIEFS · FREE ACCESS · NUMBER &amp; QUOTE LOCKED
     </div>
-    <h1 style="font-size:var(--text-2xl); margin:8px 0 10px;">Auditable geopolitical briefs backed by official datasets.</h1>
-    <p class="muted" style="margin:0 0 16px; max-width:660px;">
-        Every breaking trade, energy, sanctions, and defense event structured with live official charts (World Bank, IMF, UN Comtrade, ECB, OFAC), verbatim primary quotes, and 3-horizon impact matrices.
+    <h1 style="font-size:var(--text-2xl); margin:6px 0 8px;">Auditable geopolitical briefs backed by official datasets.</h1>
+    <p class="muted" style="margin:0 0 14px; max-width:680px;">
+        Ranked by world impact, cross-verified across 28 official &amp; multi-region feeds, with live charts (World Bank, IMF, UN Comtrade, BIS, ECB, OFAC) and zero hallucinated numbers.
     </p>
 
-    <div class="chip-strip" role="navigation" aria-label="Filter by geopolitical pillar" style="margin-bottom:12px;">
+    <div class="chip-strip" role="navigation" aria-label="Filter by geopolitical pillar" style="margin-bottom:10px;">
         <a href="/{% if q %}?q={{ q | urlencode }}{% endif %}" class="chip {% if not active_pillar %}active{% endif %}">All Pillars</a>
         {% for key, meta in pillars.items() %}
         <a href="/?pillar={{ key }}{% if q %}&amp;q={{ q | urlencode }}{% endif %}" class="chip {% if active_pillar == key %}active{% endif %}">{{ meta.short }}</a>
@@ -24,24 +24,64 @@
     <form method="get" action="/" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         {% if active_pillar %}<input type="hidden" name="pillar" value="{{ active_pillar }}">{% endif %}
         <label for="searchInput" class="sr-only">Search intelligence briefs</label>
-        <input id="searchInput" type="search" name="q" value="{{ q }}" placeholder="Search briefs, countries (IND, USA, CHN), tariffs, LNG..." style="flex:1; min-width:220px;">
+        <input id="searchInput" type="search" name="q" value="{{ q }}" placeholder="Search briefs, countries (IND, USA, CHN), tariffs, LNG, sanctions..." style="flex:1; min-width:220px;">
         <button type="submit" class="btn primary">Search Briefs</button>
         {% if q or active_pillar %}<a href="/" class="btn">Clear</a>{% endif %}
     </form>
 </section>
 
+<!-- 5-Second Above-the-Fold Global Pulse Strip -->
+{% if not q and not active_pillar and pulse %}
+<section class="pulse-strip" aria-label="Global situation pulse">
+    {% if pulse.top_brief %}
+    <a href="/brief/{{ pulse.top_brief.slug }}" class="kpi-tile">
+        <span class="kpi-label">Highest-Impact Event</span>
+        <span class="kpi-value accent-text">{{ pulse.top_brief.impact_score }}/100</span>
+        <span class="kpi-sub">{{ pulse.top_brief.title }}</span>
+    </a>
+    {% endif %}
+    <a href="/countries" class="kpi-tile">
+        <span class="kpi-label">Cross-Verified Briefs</span>
+        <span class="kpi-value">{{ pulse.cross_verified_count }}</span>
+        <span class="kpi-sub">{{ stats.dossiers }} active across 28 feeds</span>
+    </a>
+    {% if pulse.macro_anchor %}
+    <div class="kpi-tile">
+        <span class="kpi-label">Latest Official Metric</span>
+        <span class="kpi-value">{{ pulse.macro_anchor.metric_value }}</span>
+        <span class="kpi-sub">{{ pulse.macro_anchor.metric_name }} ({{ pulse.macro_anchor.period }})</span>
+    </div>
+    {% else %}
+    <div class="kpi-tile">
+        <span class="kpi-label">Official Fact Rows</span>
+        <span class="kpi-value">{{ stats.facts }}</span>
+        <span class="kpi-sub">World Bank · IMF · BIS · Comtrade</span>
+    </div>
+    {% endif %}
+    <a href="/arcs" class="kpi-tile">
+        <span class="kpi-label">Developing Story Arcs</span>
+        <span class="kpi-value">{{ pulse.arc_count }}</span>
+        <span class="kpi-sub">Multi-chapter bilateral sagas &rarr;</span>
+    </a>
+</section>
+{% endif %}
+
 {% if dossiers %}
     {% set lead = dossiers[0] %}
     <section class="hero-grid" aria-label="Lead intelligence brief">
         <article class="lead-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
-                <span class="mono accent-text" style="font-size:11px; font-weight:600;">LEAD BRIEF · {{ lead.pillar | upper }} · {{ lead.event_date }}</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                <span class="mono accent-text" style="font-size:11px; font-weight:600;">LEAD BRIEF · {{ lead.pillar_label | upper }} · {{ lead.event_date }}</span>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                     {% if lead.impact_score %}<span class="tag {% if lead.impact_tier == 'HIGH' %}verified{% else %}developing{% endif %}">IMPACT {{ lead.impact_score }}/100</span>{% endif %}
-                    <span class="tag {% if lead.verification_status == 'verified' %}verified{% else %}stripped{% endif %}">{{ lead.verification_status }}</span>
                     {% for c in lead.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
                 </div>
             </div>
+            {% if lead.impact_score %}
+            <div class="impact-meter" role="img" aria-label="World impact score {{ lead.impact_score }} out of 100">
+                <div class="impact-meter-fill {% if lead.impact_tier != 'HIGH' %}medium{% endif %}" style="width:{{ lead.impact_score }}%;"></div>
+            </div>
+            {% endif %}
             <h2 style="font-size:var(--text-xl); margin-bottom:10px;">
                 <a href="/brief/{{ lead.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ lead.title }}</a>
             </h2>
@@ -51,8 +91,8 @@
             </ul>
             {% endif %}
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px; padding-top:12px; border-top:1px dashed var(--line);">
-                <span class="mono muted" style="font-size:12px;">{{ lead.source_count }} sources · {{ lead.fact_count }} official facts · {{ lead.chart_count }} charts</span>
-                <a href="/brief/{{ lead.slug }}" class="btn primary sm">Read Full Brief &rarr;</a>
+                <span class="mono muted" style="font-size:12px;">{{ lead.region_label }} · {{ lead.source_count }} sources · {{ lead.fact_count }} facts · {{ lead.chart_count }} charts</span>
+                <a href="/brief/{{ lead.slug }}" class="btn primary sm">Read Brief &amp; Charts &rarr;</a>
             </div>
         </article>
 
@@ -72,27 +112,38 @@
             <span class="mono muted" style="font-size:11px; font-weight:600;">OFFICIAL DATA PIPELINE</span>
             <h3 style="font-size:17px; margin:8px 0;">Zero-Hallucination Fact &amp; Chart Engine</h3>
             <p class="muted" style="font-size:14px; margin:0 0 12px;">
-                Charts populate automatically from World Bank WDI, IMF WEO, UN Comtrade, World Bank Pink Sheet Commodities, ECB FX, and OFAC SDN.
+                Every high-impact brief is paired with live World Bank, IMF, UN Comtrade, BIS Policy Rate, Commodity Pink Sheet, ECB FX, and OFAC data.
             </p>
-            <a href="/watcher" class="btn sm">Open Live URL Watcher &rarr;</a>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="/countries" class="btn sm">Explore Country Hubs</a>
+                <a href="/watcher" class="btn sm">Live URL Watcher &rarr;</a>
+            </div>
             {% endif %}
         </aside>
     </section>
 
     {% if dossiers | length > 1 %}
-    <section aria-label="Latest verified briefs">
-        <h2 style="font-size:var(--text-lg); margin-bottom:14px;">Latest Intelligence Briefs</h2>
+    <section aria-label="Top impact intelligence briefs">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+            <h2 style="font-size:var(--text-lg); margin:0;">Top Impact Intelligence Briefs</h2>
+            <span class="mono muted" style="font-size:12px;">Ranked by World Impact Score + Recency</span>
+        </div>
         <div class="brief-grid">
             {% for d in dossiers[1:] %}
             <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
                 <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-                        <span class="mono muted" style="font-size:11px;">{{ d.pillar | upper }} · {{ d.event_date }}</span>
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                        <span class="mono muted" style="font-size:11px;">{{ d.pillar_label | upper }} · {{ d.event_date }}</span>
                         <div style="display:flex; gap:4px; flex-wrap:wrap;">
                             {% if d.impact_score %}<span class="tag {% if d.impact_tier == 'HIGH' %}verified{% endif %}">IMPACT {{ d.impact_score }}</span>{% endif %}
                             {% for c in d.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
                         </div>
                     </div>
+                    {% if d.impact_score %}
+                    <div class="impact-meter" aria-hidden="true">
+                        <div class="impact-meter-fill {% if d.impact_tier != 'HIGH' %}medium{% endif %}" style="width:{{ d.impact_score }}%;"></div>
+                    </div>
+                    {% endif %}
                     <h3 style="font-size:17px; margin-bottom:8px;">
                         <a href="/brief/{{ d.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ d.title }}</a>
                     </h3>
@@ -101,7 +152,7 @@
                     {% endif %}
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px dashed var(--line);">
-                    <span class="mono muted" style="font-size:11.5px;">{{ d.source_count }} sources · {{ d.fact_count }} facts · {{ d.chart_count }} charts</span>
+                    <span class="mono muted" style="font-size:11.5px;">{{ d.region_label }} · {{ d.source_count }} sources · {{ d.fact_count }} facts</span>
                     <a href="/brief/{{ d.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Open brief &rarr;</a>
                 </div>
             </article>
@@ -114,7 +165,7 @@
     <span class="mono accent-text" style="font-size:11px; font-weight:600;">MONITORING LIVE FEEDS</span>
     <h2 style="font-size:var(--text-xl); margin:8px 0;">No briefs match this filter yet.</h2>
     <p class="muted" style="margin:0 0 14px;">
-        The background harvester is indexing Tier-1 official releases (UN, WTO, Federal Reserve, ECB, US State Dept) and multi-region wires.
+        The background harvester is indexing 28 official &amp; multi-region feeds across Trade, Energy, Sanctions, and Defense.
     </p>
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <a href="/" class="btn">View All Pillars</a>

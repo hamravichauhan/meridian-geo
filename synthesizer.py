@@ -452,6 +452,20 @@ def synthesize_dossier(
         if isinstance(llm_out, dict):
             candidate = llm_out
             mode = "qwen2.5-3b"
+    else:
+        # Try ZeroGPU Qwen2.5-3B-Instruct for high-impact briefs on HF ZeroGPU Spaces
+        try:
+            import ai_analyst
+            imp_score = int(dossier.get("impact_score") or 0)
+            if ai_analyst.is_zerogpu_ai_enabled() and imp_score >= 60:
+                sys_p, usr_p = build_synthesis_prompt(dossier, articles, facts)
+                raw_txt = ai_analyst.run_zerogpu_chat(sys_p, usr_p, max_new_tokens=750)
+                llm_out = _extract_json_object(raw_txt or "")
+                if isinstance(llm_out, dict):
+                    candidate = llm_out
+                    mode = "qwen2.5-3b"
+        except Exception:
+            pass
 
     det_fallback = synthesize_deterministic(dossier, articles, facts)
     if candidate is None:

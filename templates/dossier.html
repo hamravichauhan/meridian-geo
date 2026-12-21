@@ -11,30 +11,53 @@
 </div>
 
 <article>
-    <header style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
+    <header id="brief-top" style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:20px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                <span class="tag">{{ dossier.pillar }}</span>
-                <span class="tag">{{ dossier.region }}</span>
+                <span class="tag">{{ dossier.pillar_label }}</span>
+                <span class="tag">{{ dossier.region_label }}</span>
                 {% for c in dossier.countries %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
                 <span class="mono muted" style="font-size:12px;">EVENT: {{ dossier.event_date }}</span>
             </div>
             <span class="tag {% if dossier.verification_status == 'verified' %}verified{% else %}stripped{% endif %}">
-                LOCK: {{ dossier.verification_status }} · {{ dossier.synthesis_mode }}
+                {{ dossier.verification_label }} · {{ dossier.synthesis_label }}
             </span>
         </div>
         <h1 style="font-size:var(--text-2xl); margin-bottom:10px;">{{ dossier.title }}</h1>
 
-        <div class="mono muted" style="font-size:12px; padding:8px 12px; background:var(--surface-subtle); border:1px solid var(--line); margin-bottom:14px; display:flex; flex-wrap:wrap; gap:10px;" aria-label="Verification receipt strip">
-            <span><strong style="color:var(--ink);">IMPACT {{ dossier.impact_score }}/100</strong></span>
-            <span>· {{ dossier.source_count }} SOURCE{% if dossier.source_count != 1 %}S{% endif %}</span>
-            {% if dossier.regions %}<span>· {{ dossier.regions | length }} REGION{% if dossier.regions | length != 1 %}S{% endif %} ({{ dossier.regions | join(' · ') }})</span>{% endif %}
-            <span>· {{ dossier.tier1_count }} TIER-1 OFFICIAL</span>
-            <span>· {{ dossier.stripped_count }} UNGROUNDED STRIPPED</span>
+        <!-- 1-Line Verification Receipt & 4-Axis Impact Breakdown Strip -->
+        <div class="mono muted" style="font-size:12px; padding:10px 14px; background:var(--surface-subtle); border:1px solid var(--line); margin-bottom:14px;" aria-label="Verification receipt strip">
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                <span><strong style="color:var(--ink);">IMPACT {{ dossier.impact_score }}/100 ({{ dossier.impact_tier }})</strong></span>
+                <span>· {{ dossier.source_count }} SOURCE{% if dossier.source_count != 1 %}S{% endif %}</span>
+                {% if dossier.regions %}<span>· {{ dossier.regions | length }} REGION{% if dossier.regions | length != 1 %}S{% endif %} ({{ dossier.regions | join(' · ') }})</span>{% endif %}
+                <span>· {{ dossier.tier1_count }} TIER-1 OFFICIAL</span>
+                <span>· {{ dossier.stripped_count }} UNGROUNDED STRIPPED</span>
+            </div>
+            {% if dossier.impact_score %}
+            <div class="impact-meter" style="margin:8px 0 6px;">
+                <div class="impact-meter-fill {% if dossier.impact_tier != 'HIGH' %}medium{% endif %}" style="width:{{ dossier.impact_score }}%;"></div>
+            </div>
+            <div style="font-size:11px; display:flex; flex-wrap:wrap; gap:12px;">
+                <span>Corroboration: {{ dossier.impact_breakdown.corroboration }}/25</span>
+                <span>Official Receipt: {{ dossier.impact_breakdown.official }}/25</span>
+                <span>Geo/Chokepoint: {{ dossier.impact_breakdown.geo_weight }}/25</span>
+                <span>Policy Shock: {{ dossier.impact_breakdown.shock }}/25</span>
+            </div>
+            {% endif %}
         </div>
 
+        <!-- Quick Section Jump Nav -->
+        <nav class="chip-strip" aria-label="Brief sections" style="margin-bottom:14px;">
+            <a href="#brief-top" class="chip">1. Key Brief</a>
+            <a href="#ask-ai" class="chip">2. Ask AI Analyst</a>
+            <a href="#charts" class="chip">3. Charts &amp; Facts</a>
+            <a href="#impact-matrix" class="chip">4. Future Impact</a>
+            <a href="#timeline" class="chip">5. Quotes &amp; Timeline</a>
+        </nav>
+
         <div class="lead-card">
-            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">4-BULLET NEUTRAL BRIEF (NUMBER &amp; QUOTE LOCKED)</div>
+            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">BOTTOM LINE UP FRONT · 4-BULLET VERIFIED BRIEF</div>
             <ul class="brief-bullets">
                 {% for b in dossier.brief_bullets %}
                 <li>{{ b }}</li>
@@ -44,6 +67,31 @@
             </ul>
         </div>
     </header>
+
+    <!-- Grounded Ask Meridian AI Analyst (ZeroGPU Qwen2.5-3B + Number Lock + Cache) -->
+    <section id="ask-ai" class="ai-analyst-box" aria-label="Ask Meridian AI Analyst">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+                <h2 style="font-size:17px; margin:0;">Ask Meridian AI Analyst</h2>
+                <span class="mono muted" style="font-size:11.5px;">Plain-English answers grounded strictly in this brief's verified facts &amp; sources (Number-Locked)</span>
+            </div>
+            <span class="tag verified">Qwen2.5-3B · Zero Hallucination Lock</span>
+        </div>
+
+        <div class="chip-strip" style="margin-bottom:10px;">
+            {% for l_key, l_meta in analyst_lenses.items() %}
+            <button type="button" class="chip js-ask-lens" data-lens="{{ l_key }}">{{ l_meta.label }}</button>
+            {% endfor %}
+        </div>
+
+        <form id="askAnalystForm" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <label for="askAnalystInput" class="sr-only">Ask a custom question about this geopolitical brief</label>
+            <input id="askAnalystInput" type="text" placeholder="Ask a custom question (e.g. How does this affect crude imports or India?)" style="flex:1; min-width:220px;">
+            <button type="submit" id="askAnalystSubmit" class="btn primary">Ask Analyst</button>
+        </form>
+
+        <div id="aiAnalystOutput" class="ai-output" aria-live="polite"></div>
+    </section>
 
     <!-- Confirmed vs Unverified / Developing Split -->
     <section class="split-grid" style="margin-bottom:28px;" aria-label="Confirmed versus unverified claims">
@@ -102,7 +150,7 @@
 
     <!-- Interactive Data Graphs -->
     {% if charts %}
-    <section id="charts" class="card" style="margin-bottom:28px;" aria-label="Interactive official data charts">
+    <section id="charts" class="card" style="margin-bottom:24px;" aria-label="Interactive official data charts">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
             <h2 style="font-size:var(--text-xl); margin:0;">Interactive Data Graphs</h2>
             <span class="mono muted" style="font-size:12px;">Theme-synced · Event marker: {{ dossier.event_date }}</span>
@@ -133,8 +181,21 @@
     </section>
     {% endif %}
 
+    <!-- Key Numbers At-a-Glance KPI Tiles -->
+    {% if key_kpis %}
+    <section class="pulse-strip" aria-label="Key verified numbers at a glance" style="margin-bottom:20px;">
+        {% for kf in key_kpis %}
+        <div class="kpi-tile">
+            <span class="kpi-label">{{ kf.dataset_name }} · {{ kf.period }}</span>
+            <span class="kpi-value">{{ kf.metric_value }}</span>
+            <span class="kpi-sub" title="{{ kf.metric_name }}">{{ kf.metric_name }}</span>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
     <!-- Auditable Fact & Number Sheet -->
-    <section style="margin-bottom:28px;" aria-label="Auditable fact and number sheet">
+    <section id="facts-sheet" style="margin-bottom:28px;" aria-label="Auditable fact and number sheet">
         <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <h2 style="font-size:var(--text-xl); margin:0;">Auditable Fact &amp; Number Sheet</h2>
             <span class="mono muted" style="font-size:12px;">100% fetched directly from official APIs — never LLM-invented</span>
@@ -176,23 +237,23 @@
     </section>
 
     <!-- Data-Grounded 3-Horizon Future Impact Matrix -->
-    <section style="margin-bottom:28px;" aria-label="3-horizon future impact matrix">
+    <section id="impact-matrix" style="margin-bottom:28px;" aria-label="3-horizon future impact matrix">
         <h2 style="font-size:var(--text-xl); margin-bottom:12px;">Data-Grounded Future Impact Matrix</h2>
         <div class="matrix-grid">
-            <div class="card">
+            <div class="card horizon-immediate">
                 <div class="mono accent-text" style="font-size:11px; font-weight:600; margin-bottom:6px;">IMMEDIATE · 0–30 DAYS</div>
                 <ul class="brief-bullets" style="font-size:14px; margin:0;">
                     {% for item in dossier.impact_matrix.immediate %}<li>{{ item }}</li>{% else %}<li class="muted">Pending synthesis.</li>{% endfor %}
                 </ul>
             </div>
-            <div class="card">
-                <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">MEDIUM-TERM · 3–12 MONTHS</div>
+            <div class="card horizon-medium">
+                <div class="mono" style="font-size:11px; font-weight:600; color:var(--partial); margin-bottom:6px;">MEDIUM-TERM · 3–12 MONTHS</div>
                 <ul class="brief-bullets" style="font-size:14px; margin:0;">
                     {% for item in dossier.impact_matrix.medium_term %}<li>{{ item }}</li>{% else %}<li class="muted">Pending synthesis.</li>{% endfor %}
                 </ul>
             </div>
-            <div class="card">
-                <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">STRUCTURAL · 1–5 YEARS</div>
+            <div class="card horizon-structural">
+                <div class="mono" style="font-size:11px; font-weight:600; color:var(--kept); margin-bottom:6px;">STRUCTURAL · 1–5 YEARS</div>
                 <ul class="brief-bullets" style="font-size:14px; margin:0;">
                     {% for item in dossier.impact_matrix.structural %}<li>{{ item }}</li>{% else %}<li class="muted">Pending synthesis.</li>{% endfor %}
                 </ul>
@@ -220,7 +281,7 @@
     </section>
 
     <!-- Verbatim Primary Quotes + Chronological Timeline -->
-    <section class="split-grid" aria-label="Primary quotes and timeline">
+    <section id="timeline" class="split-grid" aria-label="Primary quotes and timeline">
         <div class="card">
             <h2 style="font-size:18px; margin-bottom:10px;">Verbatim Primary Quotes</h2>
             {% for q in dossier.quotes %}
@@ -259,4 +320,75 @@
         </div>
     </section>
 </article>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var slug = {{ dossier.slug | tojson }};
+    var out = document.getElementById('aiAnalystOutput');
+    var form = document.getElementById('askAnalystForm');
+    var input = document.getElementById('askAnalystInput');
+    var submitBtn = document.getElementById('askAnalystSubmit');
+
+    function esc(s) {
+        return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function renderAnswer(data) {
+        var lines = String(data.answer || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+        var html = '<div class="mono muted" style="font-size:11px; margin-bottom:8px;">MERIDIAN ANALYST · ' +
+            esc(data.model || 'verified') + (data.cached ? ' · CACHED' : '') + '</div>';
+        lines.forEach(function (ln) {
+            if (ln.indexOf('- ') === 0) {
+                html += '<div style="margin:4px 0 4px 10px;">&bull; ' + esc(ln.slice(2)) + '</div>';
+            } else {
+                html += '<p style="margin:0 0 6px 0; font-weight:600;">' + esc(ln) + '</p>';
+            }
+        });
+        out.innerHTML = html;
+    }
+
+    async function ask(lens, question) {
+        if (!out) return;
+        out.style.display = 'block';
+        out.innerHTML = '<span class="mono muted" style="font-size:12px;">Analyzing verified facts &amp; sources...</span>';
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+            var res = await fetch('/api/v1/dossiers/' + encodeURIComponent(slug) + '/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lens: lens || '', question: question || '' })
+            });
+            var data = await res.json();
+            if (!res.ok) {
+                out.textContent = data.detail || 'Analyst request failed.';
+                return;
+            }
+            renderAnswer(data);
+        } catch (e) {
+            out.textContent = 'Connection error while querying Meridian AI Analyst.';
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
+        }
+    }
+
+    document.querySelectorAll('.js-ask-lens').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.querySelectorAll('.js-ask-lens').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            ask(btn.getAttribute('data-lens') || '', '');
+        });
+    });
+
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var q = (input && input.value || '').trim();
+            if (!q) return;
+            ask('', q);
+        });
+    }
+})();
+</script>
 {% endblock %}

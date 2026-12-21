@@ -460,6 +460,24 @@ def init_db(db_path: str = "") -> str:
         );
         """)
 
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS dossier_ai_cache (
+            dossier_id      INTEGER NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+            cache_key       TEXT NOT NULL,
+            answer_text     TEXT NOT NULL,
+            model_name      TEXT NOT NULL,
+            created_at      TEXT NOT NULL,
+            PRIMARY KEY (dossier_id, cache_key)
+        );
+        """)
+
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS ai_daily_usage (
+            usage_date      TEXT PRIMARY KEY,
+            call_count      INTEGER NOT NULL DEFAULT 0
+        );
+        """)
+
         # Indexes
         cur.execute("CREATE INDEX IF NOT EXISTS idx_articles_dossier ON articles(dossier_id);")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_articles_pillar_pub ON articles(pillar, published_at DESC);")

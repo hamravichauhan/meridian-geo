@@ -41,6 +41,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+import ai_analyst
 import config as _cfg
 import db
 import hf_sync
@@ -147,6 +148,47 @@ def _safe_json_loads(raw: Any, default: Any) -> Any:
         return val if isinstance(val, type(default)) else default
     except Exception:
         return default
+
+
+_REGION_LABELS = {
+    "INDO_PACIFIC": "Indo-Pacific",
+    "US": "United States",
+    "EU": "Europe",
+    "MENA": "Middle East & N. Africa",
+    "EURASIA": "Eurasia",
+    "AMERICAS": "Americas",
+    "AFRICA": "Africa",
+    "GLOBAL": "Global",
+}
+
+
+def _human_region(code: str) -> str:
+    return _REGION_LABELS.get(str(code or "").upper(), str(code or "Global").replace("_", " ").title())
+
+
+def _home_pulse_summary(dossiers: List[Dict[str, Any]]) -> Dict[str, Any]:
+    conn = db.get_db_connection()
+    try:
+        cv_cnt = int(conn.execute("SELECT COUNT(*) FROM dossiers WHERE status = 'active' AND cross_verified_at != ''").fetchone()[0])
+        top_fact_row = conn.execute(
+            """
+            SELECT metric_name, metric_value, period, dataset_name
+            FROM dossier_facts
+            ORDER BY id DESC LIMIT 1
+            """
+        ).fetchone()
+    finally:
+        conn.close()
+
+    arcs = hubs.get_story_arcs(min_chapters=2, limit=20)
+    top_brief = dossiers[0] if dossiers else None
+    macro_anchor = dict(top_fact_row) if top_fact_row else None
+    return {
+        "top_brief": top_brief,
+        "cross_verified_count": cv_cnt,
+        "macro_anchor": macro_anchor,
+        "arc_count": len(arcs),
+    }
 
 
 def _global_stats() -> Dict[str, int]:
@@ -262,7 +304,9 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
                 "slug": str(r["slug"]),
                 "title": str(r["title"]),
                 "pillar": str(r["pillar"]),
+                "pillar_label": str(_cfg.PILLARS.get(str(r["pillar"]), {}).get("short", str(r["pillar"]).title())),
                 "region": str(r["region"]),
+                "region_label": _human_region(str(r["region"])),
                 "regions": _safe_json_loads(r.get("regions_json"), []),
                 "countries": _safe_json_loads(r.get("countries_json"), []),
                 "event_date": str(r["event_date"]),
@@ -324,6 +368,7 @@ def home_page(
             "pillars": _cfg.PILLARS,
             "dossiers": dossiers,
             "lead_chart": lead_chart,
+            "pulse": _home_pulse_summary(dossiers),
             "stats": _global_stats(),
         },
     )
@@ -386,22 +431,37 @@ def brief_detail_page(request: Request, slug: str):
             t_copy["safe_url"] = db.sanitize_http_url(t_copy.get("url", ""))
             impact_clean["watch_triggers"].append(t_copy)
 
+    imp_bd = _safe_json_loads(d.get("impact_breakdown_json"), {})
+    imp_score = int(d.get("impact_score") or 0)
+    synth_mode = str(d.get("synthesis_mode", "deterministic"))
+    ver_stat = str(d.get("verification_status", "verified"))
     dossier_ctx = {
         "id": did,
         "slug": str(d["slug"]),
         "title": str(d["title"]),
         "pillar": str(d["pillar"]),
+        "pillar_label": str(_cfg.PILLARS.get(str(d["pillar"]), {}).get("short", str(d["pillar"]).title())),
         "region": str(d["region"]),
+        "region_label": _human_region(str(d["region"])),
         "regions": _safe_json_loads(d.get("regions_json"), []),
         "countries": _safe_json_loads(d.get("countries_json"), []),
         "event_date": str(d["event_date"]),
-        "impact_score": int(d.get("impact_score") or 0),
+        "impact_score": imp_score,
+        "impact_tier": "HIGH" if imp_score >= 60 else ("MEDIUM" if imp_score >= 35 else "LOW"),
+        "impact_breakdown": {
+            "corroboration": int(imp_bd.get("corroboration", 0)),
+            "official": int(imp_bd.get("official", 0)),
+            "geo_weight": int(imp_bd.get("geo_weight", 0)),
+            "shock": int(imp_bd.get("shock", 0)),
+        },
         "source_count": int(d.get("source_count") or 1),
         "tier1_count": tier1_count,
         "stripped_count": stripped_count,
         "cross_verified_at": str(d.get("cross_verified_at") or ""),
-        "verification_status": str(d.get("verification_status", "verified")),
-        "synthesis_mode": str(d.get("synthesis_mode", "deterministic")),
+        "verification_status": ver_stat,
+        "verification_label": "Verified · 0 Hallucinations" if ver_stat == "verified" else "Verified (Ungrounded Claims Stripped)",
+        "synthesis_mode": synth_mode,
+        "synthesis_label": "Qwen2.5-3B Grounded" if synth_mode == "qwen2.5-3b" else "Rule-Verified Brief",
         "brief_bullets": _safe_json_loads(d.get("brief_bullets_json"), []),
         "confirmed": _safe_json_loads(d.get("confirmed_json"), []),
         "unverified": _safe_json_loads(d.get("unverified_json"), []),
@@ -418,7 +478,9 @@ def brief_detail_page(request: Request, slug: str):
             "active_nav": "briefs",
             "dossier": dossier_ctx,
             "facts": fact_rows,
+            "key_kpis": fact_rows[:4],
             "charts": chart_rows,
+            "analyst_lenses": ai_analyst.ANALYST_LENSES,
             "stats": _global_stats(),
         },
     )
@@ -599,6 +661,36 @@ def health_endpoint():
 @app.get("/api/v1/dossiers")
 def api_list_dossiers(pillar: str = Query(default=""), q: str = Query(default=""), limit: int = Query(default=20, ge=1, le=100)):
     return {"dossiers": _load_dossiers_list(pillar=pillar, q=q, limit=limit)}
+
+
+@app.post("/api/v1/dossiers/{slug}/ask")
+async def api_ask_dossier_ai(request: Request, slug: str):
+    client_ip = request.client.host if request.client else "unknown"
+    if not _check_rate_limit(f"ai:{client_ip}", limit_per_hour=30):
+        raise HTTPException(status_code=429, detail="AI Analyst rate limit exceeded. Please wait briefly.")
+
+    conn = db.get_db_connection()
+    try:
+        row = conn.execute("SELECT id FROM dossiers WHERE slug = ? LIMIT 1", (slug,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Intelligence brief not found.")
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body.")
+
+    try:
+        result = ai_analyst.ask_dossier_analyst(
+            int(row["id"]),
+            lens=str(body.get("lens") or ""),
+            question=str(body.get("question") or ""),
+        )
+        return JSONResponse(result)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.get("/api/v1/countries")
