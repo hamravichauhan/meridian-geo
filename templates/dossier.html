@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}{{ dossier.title }} — Meridian Intelligence Brief{% endblock %}
+{% block extra_head %}
+<script src="/static/echarts.common.min.js" defer></script>
+<script src="/static/charts.js" defer></script>
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:14px;">
+    <a href="/" class="mono muted" style="font-size:12px; text-decoration:underline;">&larr; All Intelligence Briefs</a>
+</div>
+
+<article>
+    <header style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <span class="tag">{{ dossier.pillar }}</span>
+                <span class="tag">{{ dossier.region }}</span>
+                {% for c in dossier.countries %}<span class="tag">{{ c }}</span>{% endfor %}
+                <span class="mono muted" style="font-size:12px;">EVENT: {{ dossier.event_date }}</span>
+            </div>
+            <span class="tag {% if dossier.verification_status == 'verified' %}verified{% else %}stripped{% endif %}">
+                LOCK: {{ dossier.verification_status }} · {{ dossier.synthesis_mode }}
+            </span>
+        </div>
+        <h1 style="font-size:var(--text-2xl); margin-bottom:14px;">{{ dossier.title }}</h1>
+
+        <div class="lead-card">
+            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">4-BULLET NEUTRAL BRIEF (NUMBER &amp; QUOTE LOCKED)</div>
+            <ul class="brief-bullets">
+                {% for b in dossier.brief_bullets %}
+                <li>{{ b }}</li>
+                {% else %}
+                <li class="muted">Brief synthesis pending background worker pass.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </header>
+
+    <!-- Confirmed vs Unverified / Developing Split -->
+    <section class="split-grid" style="margin-bottom:28px;" aria-label="Confirmed versus unverified claims">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h2 style="font-size:16px; margin:0;">Confirmed</h2>
+                <span class="tag verified">Tier-1 / Multi-Source</span>
+            </div>
+            <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
+                {% for item in dossier.confirmed %}
+                <li>{{ item }}</li>
+                {% else %}
+                <li class="muted">No Tier-1 confirmed statements recorded yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <h2 style="font-size:16px; margin:0;">Developing / Unverified</h2>
+                <span class="tag developing">Single-Source</span>
+            </div>
+            <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
+                {% for item in dossier.unverified %}
+                <li>{{ item }}</li>
+                {% else %}
+                <li class="muted">No uncorroborated single-source claims currently flagged.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+
+    <!-- Interactive Data Graphs -->
+    {% if charts %}
+    <section id="charts" class="card" style="margin-bottom:28px;" aria-label="Interactive official data charts">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <h2 style="font-size:var(--text-xl); margin:0;">Interactive Data Graphs</h2>
+            <span class="mono muted" style="font-size:12px;">Theme-synced · Event marker: {{ dossier.event_date }}</span>
+        </div>
+
+        <div class="chip-strip" role="tablist" aria-label="Select chart" style="margin-bottom:14px;">
+            {% for ch in charts %}
+            <button type="button" role="tab" class="chip js-chart-tab {% if loop.first %}active{% endif %}" data-target-chart="chart-panel-{{ ch.id }}">{{ ch.title }}</button>
+            {% endfor %}
+        </div>
+
+        {% for ch in charts %}
+        <div id="chart-panel-{{ ch.id }}" class="js-chart-panel" style="display:{% if loop.first %}block{% else %}none{% endif %};">
+            <p class="muted" style="font-size:14px; margin:0 0 8px;">{{ ch.subtitle }}</p>
+            <div class="chart-stage js-meridian-chart" data-chart-spec="{{ ch.spec_json }}"></div>
+            <div class="chart-toolbar">
+                <span class="mono muted" style="font-size:12px;">
+                    Dataset: <strong>{{ ch.dataset_name }}</strong>
+                    {% if ch.safe_source_url %} · <a href="{{ ch.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Source &nearr;</a>{% endif %}
+                </span>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <a href="/api/v1/charts/{{ ch.id }}.csv" class="btn sm">Download CSV</a>
+                    <button type="button" class="btn sm js-copy-embed" data-embed-path="/embed/chart/{{ ch.id }}">Copy Embed &lt;iframe&gt;</button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <!-- Auditable Fact & Number Sheet -->
+    <section style="margin-bottom:28px;" aria-label="Auditable fact and number sheet">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h2 style="font-size:var(--text-xl); margin:0;">Auditable Fact &amp; Number Sheet</h2>
+            <span class="mono muted" style="font-size:12px;">100% fetched directly from official APIs — never LLM-invented</span>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Metric</th>
+                        <th>Value</th>
+                        <th>Period</th>
+                        <th>Dataset</th>
+                        <th>Direct Source</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in facts %}
+                    <tr>
+                        <td data-label="Metric">{{ f.metric_name }}</td>
+                        <td data-label="Value" class="mono" style="font-weight:600;">{{ f.metric_value }}</td>
+                        <td data-label="Period" class="mono">{{ f.period }}</td>
+                        <td data-label="Dataset" class="mono muted">{{ f.dataset_name }}</td>
+                        <td data-label="Direct Source">
+                            {% if f.safe_source_url %}
+                            <a href="{{ f.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="mono accent-text" style="text-decoration:underline;">Verify &nearr;</a>
+                            {% else %}
+                            <span class="mono muted">Official API</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="muted">No official dataset rows attached to this brief yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Data-Grounded 3-Horizon Future Impact Matrix -->
+    <section style="margin-bottom:28px;" aria-label="3-horizon future impact matrix">
+        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">Data-Grounded Future Impact Matrix</h2>
+        <div class="matrix-grid">
+            <div class="card">
+                <div class="mono accent-text" style="font-size:11px; font-weight:600; margin-bottom:6px;">IMMEDIATE · 0–30 DAYS</div>
+                <ul class="brief-bullets" style="font-size:14px; margin:0;">
+                    {% for item in dossier.impact_matrix.immediate %}<li>{{ item }}</li>{% else %}<li class="muted">Pending synthesis.</li>{% endfor %}
+                </ul>
+            </div>
+            <div class="card">
+                <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">MEDIUM-TERM · 3–12 MONTHS</div>
+                <ul class="brief-bullets" style="font-size:14px; margin:0;">
+                    {% for item in dossier.impact_matrix.medium_term %}<li>{{ item }}</li>{% else %}<li class="muted">Pending synthesis.</li>{% endfor %}
+                </ul>
+            </div>
+            <div class="card">
+                <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">STRUCTURAL · 1–5 YEARS</div>
+                <ul class="brief-bullets" style="font-size:14px; margin:0;">
+                    {% for item in dossier.impact_matrix.structural %}<li>{{ item }}</li>{% else %}<li class="muted">Pending synthesis.</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        {% if dossier.impact_matrix.watch_triggers %}
+        <div class="card" style="margin-top:14px;">
+            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:8px;">EXACT WATCH-TRIGGERS</div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                {% for trig in dossier.impact_matrix.watch_triggers %}
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:6px; border-top:1px dashed var(--line);">
+                    <div>
+                        <span class="tag">{{ trig.date or 'Upcoming' }}</span>
+                        <span style="margin-left:8px; font-size:14.5px;">{{ trig.event }}</span>
+                    </div>
+                    {% if trig.safe_url %}
+                    <a href="/watcher?prefill={{ trig.safe_url | urlencode }}&amp;label={{ trig.event[:60] | urlencode }}" class="btn sm">Watch Official URL &rarr;</a>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- Verbatim Primary Quotes + Chronological Timeline -->
+    <section class="split-grid" aria-label="Primary quotes and timeline">
+        <div class="card">
+            <h2 style="font-size:18px; margin-bottom:10px;">Verbatim Primary Quotes</h2>
+            {% for q in dossier.quotes %}
+            <blockquote class="quote-box">
+                "{{ q.quote }}"
+                <footer class="mono muted" style="font-size:11.5px; margin-top:6px;">
+                    — {{ q.speaker or q.source }}{% if q.date %} ({{ q.date }}){% endif %}
+                    {% if q.safe_url %} · <a href="{{ q.safe_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Source &nearr;</a>{% endif %}
+                </footer>
+            </blockquote>
+            {% else %}
+            <p class="muted" style="font-size:14px;">No verbatim primary quotes passed strict Quote Lock in current sources.</p>
+            {% endfor %}
+        </div>
+
+        <div class="card">
+            <h2 style="font-size:18px; margin-bottom:10px;">Verified Timeline</h2>
+            <div style="display:flex; flex-direction:column; gap:12px;">
+                {% for ev in dossier.timeline %}
+                <div style="border-left:2px solid {% if ev.source_tier == 1 %}var(--accent){% else %}var(--line){% endif %}; padding-left:12px;">
+                    <div class="mono muted" style="font-size:11px;">
+                        {{ ev.date }} · {{ ev.source }}{% if ev.source_tier == 1 %} · TIER-1 OFFICIAL{% endif %}
+                    </div>
+                    <div style="font-size:14.5px; font-weight:500; margin-top:2px;">
+                        {% if ev.safe_url %}
+                        <a href="{{ ev.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline; text-underline-offset:2px;">{{ ev.headline }}</a>
+                        {% else %}
+                        {{ ev.headline }}
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <p class="muted" style="font-size:14px;">Timeline entries will appear as wire items cluster.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</article>
+{% endblock %}

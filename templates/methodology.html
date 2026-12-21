@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Methodology &amp; Zero-Hallucination Lock — Meridian{% endblock %}
+
+{% block content %}
+<section style="max-width:780px;">
+    <div class="mono muted" style="font-size:12px; letter-spacing:0.05em;">VERIFICATION ARCHITECTURE</div>
+    <h1 style="font-size:var(--text-2xl); margin:8px 0 14px;">Zero-Hallucination "Number &amp; Quote Lock"</h1>
+    <p class="muted" style="margin-bottom:24px;">
+        Meridian is engineered so language models can never invent statistics, macro indicators, dates, or official quotes from memory. Every published brief passes deterministic Python verification gates before rendering.
+    </p>
+
+    <div class="card" style="margin-bottom:16px;">
+        <h2 style="font-size:18px; margin-bottom:8px;">1. Direct Official API Ingestion</h2>
+        <p class="muted" style="font-size:15px; margin:0;">
+            All quantitative figures in Fact Sheets and interactive charts are fetched directly by code from free official endpoints: World Bank API v2, IMF WEO DataMapper, UN Comtrade Public Preview, World Bank Commodity Markets Pink Sheet, ECB / Frankfurter FX, US Treasury OFAC SDN, and OpenSanctions.
+        </p>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+        <h2 style="font-size:18px; margin-bottom:8px;">2. Deterministic Number Lock</h2>
+        <p class="muted" style="font-size:15px; margin:0;">
+            Every numeric figure in synthesized brief bullets, confirmed/unverified claims, and 3-horizon impact matrices is cross-checked against fetched API values (allowing standard unit scaling and rounding) or numeric tokens present verbatim in clustered source texts. Ungrounded figures are automatically stripped and logged to an audit table.
+        </p>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+        <h2 style="font-size:18px; margin-bottom:8px;">3. Strict Verbatim Quote Lock</h2>
+        <p class="muted" style="font-size:15px; margin:0;">
+            Every primary quote must match an exact whitespace-normalized substring (12 to 500 characters) inside a retrieved source article for that dossier. Paraphrased or invented quotes are rejected before publication.
+        </p>
+    </div>
+
+    <div class="card">
+        <h2 style="font-size:18px; margin-bottom:8px;">4. Confirmed vs. Developing Split</h2>
+        <p class="muted" style="font-size:15px; margin:0;">
+            Claims sourced from Tier-1 official bodies (UN, WTO, Federal Reserve, ECB, US State Department, OFAC) or corroborated across multiple independent wires are separated from single-source developing reports.
+        </p>
+    </div>
+</section>
+{% endblock %}

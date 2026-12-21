@@ -1,0 +1,111 @@
+/* ==========================================================================
+   Meridian (ExtrovertNerd Visual System) — Shared Design Tokens
+   Single source of truth for colors, typography, spacing, radii & motion.
+   WCAG AA verified (>= 4.5:1 body text, >= 3:1 UI controls) in dark & light.
+   ========================================================================== */
+
+:root {
+  /* Surface & Ink (Light Theme) */
+  --paper: #f7f7f4;
+  --white: #fdfdfb;
+  --surface-subtle: #efefe9;
+  --ink: #171916;
+  --muted: #4b4e46;        /* ~7.8:1 on --paper, ~8.2:1 on --white */
+  --subtle: #575a52;       /* ~6.4:1 on --paper, ~6.8:1 on --white */
+  --line: #d6d7cf;
+  --line-strong: #9fa297;
+
+  /* Accent (Sparingly: primary CTA & active state only) */
+  --accent: #e85d35;
+  --accent-dark: #b8401b;  /* 5.2:1 with #ffffff text */
+  --accent-hover: #9c3515;
+  --accent-text: #b8401b;  /* 4.9:1 on --paper, 5.2:1 on --white */
+
+  /* Semantic Status Colors (WCAG AA on light surfaces) */
+  --kept: #14693b;
+  --broken: #b02a20;
+  --partial: #8a5305;
+  --delayed: #9e4f0e;
+  --disputed: #475148;
+  --watching-bar: #b8bbb1;
+
+  /* Typography Scale */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs: 0.75rem;      /* 12px - small labels & data */
+  --text-sm: 0.875rem;     /* 14px - secondary UI & tables */
+  --text-base: 1rem;       /* 16px - body minimum */
+  --text-lg: 1.125rem;     /* 18px - lead & card titles */
+  --text-xl: 1.375rem;     /* 22px - section headings */
+  --text-2xl: clamp(1.75rem, 3.6vw, 2.5rem);
+  --leading-tight: 1.25;
+  --leading-body: 1.6;
+
+  /* Layout & Spacing */
+  --shell-max: 1200px;
+  --shell-pad: 24px;
+  --header-height: 68px;
+  --subnav-height: 46px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radius, Elevation & Touch Targets */
+  --radius-none: 0px;
+  --radius-sm: 2px;
+  --shadow-none: none;
+  --shadow-focus: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent);
+  --touch-min: 44px;
+  --btn-height-desktop: 38px;
+}
+
+[data-theme="dark"] {
+  --paper: #131412;
+  --white: #1b1d1a;
+  --surface-subtle: #232621;
+  --ink: #e8e8e2;
+  --muted: #b8bbb2;        /* ~8.7:1 on --white, ~9.5:1 on --paper */
+  --subtle: #9da096;       /* ~6.4:1 on --white, ~7.0:1 on --paper */
+  --line: #2f332c;
+  --line-strong: #53584e;
+
+  --accent: #ee7450;
+  --accent-dark: #b8401b;  /* 5.2:1 with #ffffff text */
+  --accent-hover: #d14d24;
+  --accent-text: #f58c6c;  /* ~7.0:1 on --white */
+
+  --kept: #52c985;
+  --broken: #f0766b;
+  --partial: #e5a94c;
+  --delayed: #ed9c52;
+  --disputed: #b4bcb4;
+  --watching-bar: #3d4139;
+  color-scheme: dark;
+}
+
+@media (max-width: 1024px) {
+  :root {
+    --shell-pad: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --shell-pad: 14px;
+    --header-height: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

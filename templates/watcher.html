@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Live Official URL Watcher — Meridian{% endblock %}
+
+{% block content %}
+<section style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
+    <div class="mono muted" style="font-size:12px; letter-spacing:0.05em;">
+        SSRF-GUARDED · GLOBALLY DEDUPLICATED · LINE-BY-LINE DIFFS
+    </div>
+    <h1 style="font-size:var(--text-2xl); margin:8px 0 10px;">Live Official URL &amp; Notice Watcher</h1>
+    <p class="muted" style="margin:0; max-width:680px;">
+        Paste any public government notice, sanctions list, tariff schedule, or central bank policy URL. Meridian deduplicates URLs globally (1 scrape serves all subscribers) and alerts you with a clean text diff when it changes. Free: up to {{ max_watches }} active watches per user.
+    </p>
+</section>
+
+<section class="lead-card" style="margin-bottom:28px;" aria-label="Watch a new official URL">
+    {% if message %}
+    <div style="padding:10px 14px; margin-bottom:14px; border:1px solid var(--kept); color:var(--kept); font-size:14px;">
+        {{ message }}
+    </div>
+    {% endif %}
+    {% if error %}
+    <div style="padding:10px 14px; margin-bottom:14px; border:1px solid var(--broken); color:var(--broken); font-size:14px;">
+        {{ error }}
+    </div>
+    {% endif %}
+
+    <form method="post" action="/watcher/subscribe" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+        <div style="grid-column:1 / -1;">
+            <label for="watchUrl" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">PUBLIC OFFICIAL URL (HTTPS)</label>
+            <input id="watchUrl" type="url" name="url" required value="{{ prefill_url }}" placeholder="https://ustr.gov/issue-areas/..." style="width:100%;">
+        </div>
+        <div>
+            <label for="watchLabel" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">SHORT LABEL</label>
+            <input id="watchLabel" type="text" name="label" value="{{ prefill_label }}" placeholder="USTR Tariff Notice" style="width:100%;">
+        </div>
+        <div>
+            <label for="watchChannel" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">ALERT CHANNEL</label>
+            <select id="watchChannel" name="channel" style="width:100%;">
+                <option value="web">Web Diff Feed (No login)</option>
+                <option value="telegram">Telegram Chat ID (Private)</option>
+                <option value="email">Email (Private)</option>
+            </select>
+        </div>
+        <div>
+            <label for="watchDest" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">PRIVATE DESTINATION (OPTIONAL FOR WEB)</label>
+            <input id="watchDest" type="text" name="destination" placeholder="Telegram Chat ID or Email (kept private)" style="width:100%;">
+        </div>
+        <div style="grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <span class="mono muted" style="font-size:11.5px;">Privacy guarantee: destinations are stored privately and never exposed on public pages or APIs.</span>
+            <button type="submit" class="btn primary">Start Watching URL</button>
+        </div>
+    </form>
+</section>
+
+<section aria-label="Monitored official URLs">
+    <h2 style="font-size:var(--text-xl); margin-bottom:14px;">Monitored Official Pages ({{ watches | length }})</h2>
+    <div style="display:flex; flex-direction:column; gap:14px;">
+        {% for w in watches %}
+        <article class="card">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;">
+                <div>
+                    <strong style="font-size:16px;">{{ w.label }}</strong>
+                    <div class="mono muted" style="font-size:12px; margin-top:2px;">
+                        {% if w.safe_url %}
+                        <a href="{{ w.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ w.url }}</a>
+                        {% else %}
+                        {{ w.url }}
+                        {% endif %}
+                    </div>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <span class="tag">{{ w.watcher_count }} watcher{% if w.watcher_count != 1 %}s{% endif %}</span>
+                    {% if w.latest_diff %}<span class="tag verified">CHANGED</span>{% else %}<span class="tag">MONITORING</span>{% endif %}
+                </div>
+            </div>
+            <div class="mono muted" style="font-size:11.5px; margin-top:8px;">
+                Last checked: {{ w.last_checked_at[:19] if w.last_checked_at else 'Queued' }}
+                {% if w.last_changed_at %} · Last diff: {{ w.last_changed_at[:19] }}{% endif %}
+            </div>
+            {% if w.diff_lines %}
+            <div class="diff-box" aria-label="Latest text diff">
+                {% for ln in w.diff_lines %}
+                <span class="{% if ln.startswith('+') %}diff-add{% elif ln.startswith('-') %}diff-del{% else %}diff-ctx{% endif %}">{{ ln }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </article>
+        {% else %}
+        <div class="card muted">No official URLs are being watched yet. Add any public ministry, sanctions, or tariff URL above.</div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

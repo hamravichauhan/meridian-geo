@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ chart.title }} — Meridian Embed</title>
+    <link rel="stylesheet" href="/static/tokens.css?v=1">
+    <link rel="stylesheet" href="/static/style.css?v=1">
+    <script>
+        (function () {
+            var params = new URLSearchParams(window.location.search);
+            var t = params.get('theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
+        })();
+    </script>
+    <script src="/static/echarts.common.min.js" defer></script>
+    <script src="/static/charts.js" defer></script>
+</head>
+<body style="padding:14px; background:var(--white);">
+    <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px;">
+        <h1 style="font-size:15px; margin:0;">{{ chart.title }}</h1>
+        <span class="mono muted" style="font-size:11px;">Meridian · {{ chart.dataset_name }}</span>
+    </div>
+    <div class="chart-stage js-meridian-chart" style="height:280px;" data-chart-spec="{{ chart.spec_json }}"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:11px;" class="mono muted">
+        <span>Data: {{ chart.dataset_name }}</span>
+        <a href="/api/v1/charts/{{ chart.id }}.csv" class="accent-text" style="text-decoration:underline;">CSV</a>
+    </div>
+</body>
+</html>

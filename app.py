@@ -1,0 +1,528 @@
+"""
+Meridian — FastAPI + Jinja2 Web Platform (ExtrovertNerd Editorial System).
+
+Guardrails enforced:
+1. Non-blocking startup on HF: FastAPI boots immediately in deterministic fallback mode
+   and serves `/health` while `MeridianWorker` & `Qwen2.5-3B` load asynchronously.
+2. Subscriber privacy: `watch_subscriptions.destination` is never exposed in any public
+   route, API payload, template, or log.
+3. Fast charts: Slim `echarts.common.min.js` loaded with `defer`, synced to Light/Dark CSS tokens.
+4. Security: Auto-escaped Jinja2 HTML, safe CSP headers, sliding-window rate limits on POSTs,
+   and DNS-pinned SSRF guard on URL Watcher.
+"""
+
+import csv
+import io
+import json
+import os
+import threading
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from typing import Any, Deque, Dict, List, Optional
+
+from fastapi import FastAPI, Form, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+import config as _cfg
+import db
+import watcher
+import worker as _worker_mod
+
+# ---------------------------------------------------------------------------
+# Sliding-Window Rate Limiter for Public POST Endpoints
+# ---------------------------------------------------------------------------
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
+
+
+def _check_rate_limit(client_ip: str, limit_per_hour: int = _cfg.WATCH_POST_RATE_LIMIT_PER_HOUR) -> bool:
+    now = time.monotonic()
+    cutoff = now - 3600.0
+    with _RATE_LOCK:
+        dq = _RATE_BUCKETS[client_ip]
+        while dq and dq[0] < cutoff:
+            dq.popleft()
+        if len(dq) >= limit_per_hour:
+            return False
+        dq.append(now)
+        return True
+
+
+def reset_rate_limits() -> None:
+    with _RATE_LOCK:
+        _RATE_BUCKETS.clear()
+
+
+# ---------------------------------------------------------------------------
+# App Lifecycle (Guardrail #1: Non-Blocking Startup)
+# ---------------------------------------------------------------------------
+_WORKER = _worker_mod.MeridianWorker()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    db.init_db()
+    disable_worker = (
+        os.getenv("MERIDIAN_DISABLE_WORKER", "").strip() == "1"
+        or os.getenv("MERIDIAN_TESTING", "").strip() == "1"
+    )
+    if not disable_worker:
+        _WORKER.start(run_loop=True)
+    yield
+    _WORKER.stop(timeout=2.0)
+
+
+app = FastAPI(title="Meridian Geopolitical Intelligence", lifespan=lifespan)
+
+static_dir = os.path.join(_cfg.BASE_DIR, "static")
+templates_dir = os.path.join(_cfg.BASE_DIR, "templates")
+if os.path.isdir(static_dir):
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+templates = Jinja2Templates(directory=templates_dir)
+
+
+# ---------------------------------------------------------------------------
+# Security Headers & Safe CSP Middleware
+# ---------------------------------------------------------------------------
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    is_embed = request.url.path.startswith("/embed/")
+    frame_anc = "*" if is_embed else "'none'"
+    csp = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data:; "
+        "connect-src 'self'; "
+        f"frame-ancestors {frame_anc};"
+    )
+    response.headers["Content-Security-Policy"] = csp
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    if not is_embed:
+        response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Internal Read Helpers
+# ---------------------------------------------------------------------------
+def _safe_json_loads(raw: Any, default: Any) -> Any:
+    try:
+        val = json.loads(str(raw or ""))
+        return val if isinstance(val, type(default)) else default
+    except Exception:
+        return default
+
+
+def _global_stats() -> Dict[str, int]:
+    conn = db.get_db_connection()
+    try:
+        d_cnt = int(conn.execute("SELECT COUNT(*) FROM dossiers WHERE status = 'active'").fetchone()[0])
+        a_cnt = int(conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0])
+        f_cnt = int(conn.execute("SELECT COUNT(*) FROM dossier_facts").fetchone()[0])
+        w_cnt = int(conn.execute("SELECT COUNT(*) FROM watched_urls WHERE active = 1").fetchone()[0])
+        return {"dossiers": d_cnt, "articles": a_cnt, "facts": f_cnt, "watched_urls": w_cnt}
+    finally:
+        conn.close()
+
+
+def _format_chart_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    series = _safe_json_loads(row.get("series_json"), [])
+    spec = {
+        "title": row.get("title", ""),
+        "chart_type": row.get("chart_type", "line"),
+        "unit": row.get("unit", ""),
+        "event_date": row.get("event_date", ""),
+        "series": series,
+    }
+    return {
+        "id": int(row["id"]),
+        "chart_key": str(row.get("chart_key", "")),
+        "title": str(row.get("title", "")),
+        "subtitle": str(row.get("subtitle", "")),
+        "chart_type": str(row.get("chart_type", "line")),
+        "unit": str(row.get("unit", "")),
+        "event_date": str(row.get("event_date", "")),
+        "dataset_name": str(row.get("dataset_name", "")),
+        "safe_source_url": db.sanitize_http_url(row.get("source_url", "")),
+        "series": series,
+        "spec_json": json.dumps(spec),
+    }
+
+
+def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[Dict[str, Any]]:
+    if q.strip():
+        raw_rows = db.search_dossiers_fts(q.strip(), limit=limit)
+        if pillar in _cfg.PILLARS:
+            raw_rows = [r for r in raw_rows if r.get("pillar") == pillar]
+    else:
+        conn = db.get_db_connection()
+        try:
+            if pillar in _cfg.PILLARS:
+                rows = conn.execute(
+                    "SELECT * FROM dossiers WHERE status = 'active' AND pillar = ? ORDER BY event_date DESC, id DESC LIMIT ?",
+                    (pillar, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM dossiers WHERE status = 'active' ORDER BY event_date DESC, id DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
+            raw_rows = [dict(r) for r in rows]
+        finally:
+            conn.close()
+
+    if not raw_rows:
+        return []
+
+    conn = db.get_db_connection()
+    try:
+        out: List[Dict[str, Any]] = []
+        for r in raw_rows:
+            did = int(r["id"])
+            fc = int(conn.execute("SELECT COUNT(*) FROM dossier_facts WHERE dossier_id = ?", (did,)).fetchone()[0])
+            cc = int(conn.execute("SELECT COUNT(*) FROM dossier_charts WHERE dossier_id = ?", (did,)).fetchone()[0])
+            out.append({
+                "id": did,
+                "slug": str(r["slug"]),
+                "title": str(r["title"]),
+                "pillar": str(r["pillar"]),
+                "region": str(r["region"]),
+                "countries": _safe_json_loads(r.get("countries_json"), []),
+                "event_date": str(r["event_date"]),
+                "bullets": _safe_json_loads(r.get("brief_bullets_json"), []),
+                "source_count": int(r.get("source_count", 1)),
+                "verification_status": str(r.get("verification_status", "verified")),
+                "synthesis_mode": str(r.get("synthesis_mode", "deterministic")),
+                "fact_count": fc,
+                "chart_count": cc,
+            })
+        return out
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# HTML Routes
+# ---------------------------------------------------------------------------
+@app.get("/", response_class=HTMLResponse)
+def home_page(
+    request: Request,
+    pillar: str = Query(default=""),
+    q: str = Query(default=""),
+):
+    active_pillar = pillar.strip().lower() if pillar.strip().lower() in _cfg.PILLARS else ""
+    dossiers = _load_dossiers_list(pillar=active_pillar, q=q)
+    lead_chart = None
+    if dossiers:
+        conn = db.get_db_connection()
+        try:
+            ch_row = conn.execute(
+                "SELECT * FROM dossier_charts WHERE dossier_id = ? ORDER BY id ASC LIMIT 1",
+                (dossiers[0]["id"],),
+            ).fetchone()
+            if ch_row:
+                lead_chart = _format_chart_row(dict(ch_row))
+        finally:
+            conn.close()
+
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {
+            "active_nav": active_pillar or "briefs",
+            "active_pillar": active_pillar,
+            "q": q.strip(),
+            "pillars": _cfg.PILLARS,
+            "dossiers": dossiers,
+            "lead_chart": lead_chart,
+            "stats": _global_stats(),
+        },
+    )
+
+
+@app.get("/brief/{slug}", response_class=HTMLResponse)
+def brief_detail_page(request: Request, slug: str):
+    conn = db.get_db_connection()
+    try:
+        row = conn.execute("SELECT * FROM dossiers WHERE slug = ? LIMIT 1", (slug,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Intelligence brief not found.")
+        d = dict(row)
+        did = int(d["id"])
+        fact_rows = [
+            dict(r)
+            for r in conn.execute("SELECT * FROM dossier_facts WHERE dossier_id = ? ORDER BY id ASC", (did,)).fetchall()
+        ]
+        chart_rows = [
+            _format_chart_row(dict(r))
+            for r in conn.execute("SELECT * FROM dossier_charts WHERE dossier_id = ? ORDER BY id ASC", (did,)).fetchall()
+        ]
+    finally:
+        conn.close()
+
+    for f in fact_rows:
+        f["safe_source_url"] = db.sanitize_http_url(f.get("source_url", ""))
+
+    quotes = _safe_json_loads(d.get("quotes_json"), [])
+    for q_obj in quotes:
+        if isinstance(q_obj, dict):
+            q_obj["safe_url"] = db.sanitize_http_url(q_obj.get("url", ""))
+
+    timeline = _safe_json_loads(d.get("timeline_json"), [])
+    for ev in timeline:
+        if isinstance(ev, dict):
+            ev["safe_url"] = db.sanitize_http_url(ev.get("url", ""))
+
+    impact = _safe_json_loads(d.get("impact_matrix_json"), {})
+    impact_clean = {
+        "immediate": impact.get("immediate") or [],
+        "medium_term": impact.get("medium_term") or [],
+        "structural": impact.get("structural") or [],
+        "watch_triggers": [],
+    }
+    for trig in impact.get("watch_triggers") or []:
+        if isinstance(trig, dict):
+            t_copy = dict(trig)
+            t_copy["safe_url"] = db.sanitize_http_url(t_copy.get("url", ""))
+            impact_clean["watch_triggers"].append(t_copy)
+
+    dossier_ctx = {
+        "id": did,
+        "slug": str(d["slug"]),
+        "title": str(d["title"]),
+        "pillar": str(d["pillar"]),
+        "region": str(d["region"]),
+        "countries": _safe_json_loads(d.get("countries_json"), []),
+        "event_date": str(d["event_date"]),
+        "verification_status": str(d.get("verification_status", "verified")),
+        "synthesis_mode": str(d.get("synthesis_mode", "deterministic")),
+        "brief_bullets": _safe_json_loads(d.get("brief_bullets_json"), []),
+        "confirmed": _safe_json_loads(d.get("confirmed_json"), []),
+        "unverified": _safe_json_loads(d.get("unverified_json"), []),
+        "quotes": quotes,
+        "timeline": timeline,
+        "impact_matrix": impact_clean,
+    }
+
+    return templates.TemplateResponse(
+        request,
+        "dossier.html",
+        {
+            "active_nav": "briefs",
+            "dossier": dossier_ctx,
+            "facts": fact_rows,
+            "charts": chart_rows,
+            "stats": _global_stats(),
+        },
+    )
+
+
+@app.get("/embed/chart/{chart_id}", response_class=HTMLResponse)
+def embed_chart_page(request: Request, chart_id: int):
+    conn = db.get_db_connection()
+    try:
+        row = conn.execute("SELECT * FROM dossier_charts WHERE id = ? LIMIT 1", (chart_id,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Chart not found.")
+    return templates.TemplateResponse(
+        request,
+        "embed_chart.html",
+        {"chart": _format_chart_row(dict(row))},
+    )
+
+
+@app.get("/watcher", response_class=HTMLResponse)
+def watcher_page(
+    request: Request,
+    prefill: str = Query(default=""),
+    label: str = Query(default=""),
+):
+    watches = watcher.list_public_watched_urls()
+    for w in watches:
+        w["safe_url"] = db.sanitize_http_url(w.get("url", ""))
+        diff_raw = str(w.get("latest_diff") or "")
+        w["diff_lines"] = [ln for ln in diff_raw.splitlines() if ln.strip()][:25]
+
+    return templates.TemplateResponse(
+        request,
+        "watcher.html",
+        {
+            "active_nav": "watcher",
+            "watches": watches,
+            "prefill_url": db.sanitize_http_url(prefill),
+            "prefill_label": label[:100],
+            "max_watches": _cfg.MAX_WATCHES_PER_USER,
+            "message": "",
+            "error": "",
+            "stats": _global_stats(),
+        },
+    )
+
+
+@app.post("/watcher/subscribe", response_class=HTMLResponse)
+def watcher_subscribe_form(
+    request: Request,
+    url: str = Form(...),
+    label: str = Form(default=""),
+    channel: str = Form(default="web"),
+    destination: str = Form(default=""),
+):
+    client_ip = request.client.host if request.client else "unknown"
+    message = ""
+    error = ""
+    status_code = 200
+
+    if not _check_rate_limit(client_ip):
+        error = "Rate limit exceeded. Please wait before adding more watches."
+        status_code = 429
+    else:
+        sub_raw = destination.strip() or f"ip:{client_ip}"
+        try:
+            res = watcher.register_watch(
+                url=url,
+                subscriber_raw=sub_raw,
+                channel=channel,
+                destination=destination,
+                label=label,
+            )
+            dedup_note = " (joined existing deduplicated monitor)" if res["deduplicated"] else ""
+            message = f"Now watching {res['label']}{dedup_note}."
+        except ValueError as exc:
+            error = str(exc)
+            status_code = 400
+
+    watches = watcher.list_public_watched_urls()
+    for w in watches:
+        w["safe_url"] = db.sanitize_http_url(w.get("url", ""))
+        diff_raw = str(w.get("latest_diff") or "")
+        w["diff_lines"] = [ln for ln in diff_raw.splitlines() if ln.strip()][:25]
+
+    return templates.TemplateResponse(
+        request,
+        "watcher.html",
+        {
+            "active_nav": "watcher",
+            "watches": watches,
+            "prefill_url": "",
+            "prefill_label": "",
+            "max_watches": _cfg.MAX_WATCHES_PER_USER,
+            "message": message,
+            "error": error,
+            "stats": _global_stats(),
+        },
+        status_code=status_code,
+    )
+
+
+@app.get("/methodology", response_class=HTMLResponse)
+def methodology_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "methodology.html",
+        {"active_nav": "methodology", "stats": _global_stats()},
+    )
+
+
+# ---------------------------------------------------------------------------
+# JSON & CSV API Routes
+# ---------------------------------------------------------------------------
+@app.get("/health")
+@app.get("/api/v1/health")
+def health_endpoint():
+    return {
+        "status": "ok",
+        "service": "meridian",
+        "database": _global_stats(),
+        "worker": _WORKER.health_snapshot(),
+    }
+
+
+@app.get("/api/v1/dossiers")
+def api_list_dossiers(pillar: str = Query(default=""), q: str = Query(default=""), limit: int = Query(default=20, ge=1, le=100)):
+    return {"dossiers": _load_dossiers_list(pillar=pillar, q=q, limit=limit)}
+
+
+@app.get("/api/v1/charts/{chart_id}.json")
+def api_chart_json(chart_id: int):
+    conn = db.get_db_connection()
+    try:
+        row = conn.execute("SELECT * FROM dossier_charts WHERE id = ? LIMIT 1", (chart_id,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Chart not found.")
+    ch = _format_chart_row(dict(row))
+    ch.pop("spec_json", None)
+    return ch
+
+
+@app.get("/api/v1/charts/{chart_id}.csv")
+def api_chart_csv(chart_id: int):
+    conn = db.get_db_connection()
+    try:
+        row = conn.execute("SELECT * FROM dossier_charts WHERE id = ? LIMIT 1", (chart_id,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Chart not found.")
+    series = _safe_json_loads(row["series_json"], [])
+    x_labels = sorted({str(pt["x"]) for s in series for pt in (s.get("points") or [])})
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["period"] + [str(s.get("name", "Series")) for s in series])
+    series_maps = [{str(pt["x"]): pt.get("y", "") for pt in (s.get("points") or [])} for s in series]
+    for x in x_labels:
+        writer.writerow([x] + [m.get(x, "") for m in series_maps])
+
+    safe_key = "".join(ch for ch in str(row["chart_key"]) if ch.isalnum() or ch in ("_", "-")) or "chart"
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="meridian_{safe_key}.csv"'},
+    )
+
+
+@app.get("/api/v1/watcher")
+def api_list_watches():
+    """Public list of monitored official URLs (strictly omits subscriber destinations)."""
+    return {"watches": watcher.list_public_watched_urls()}
+
+
+@app.post("/api/v1/watcher/subscribe")
+async def api_watcher_subscribe(request: Request):
+    client_ip = request.client.host if request.client else "unknown"
+    if not _check_rate_limit(client_ip):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded.")
+
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body.")
+
+    url = str(body.get("url") or "").strip()
+    label = str(body.get("label") or "").strip()
+    channel = str(body.get("channel") or "web").strip()
+    destination = str(body.get("destination") or "").strip()
+    sub_raw = destination or f"ip:{client_ip}"
+
+    try:
+        res = watcher.register_watch(
+            url=url,
+            subscriber_raw=sub_raw,
+            channel=channel,
+            destination=destination,
+            label=label,
+        )
+        return JSONResponse(res, status_code=201)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
