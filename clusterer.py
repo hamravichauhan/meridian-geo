@@ -132,6 +132,8 @@ def _articles_match(
     if sim >= 0.30:
         return True
     shared_countries = countries_a & countries_b
+    if len(shared_countries) >= 2 and pillar_a == pillar_b and sim >= 0.12:
+        return True
     if shared_countries and pillar_a == pillar_b and sim >= 0.16:
         return True
     return False

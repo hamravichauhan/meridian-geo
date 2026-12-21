@@ -1,0 +1,149 @@
+"""
+Meridian — Single-Process Non-Blocking Background Worker Queue.
+
+Guardrail #1: `MeridianWorker.start()` returns immediately so FastAPI boots in
+deterministic fallback mode and passes `/health` without waiting for RSS harvests,
+official API fetches, or Qwen2.5-3B GGUF downloads.
+"""
+
+import threading
+import time
+from typing import Any, Dict, List, Optional
+
+import clusterer
+import config as _cfg
+import facts
+import harvester
+import synthesizer
+from db import get_db_connection, init_db, utc_now_iso
+
+
+class MeridianWorker:
+    def __init__(
+        self,
+        *,
+        db_path: str = "",
+        interval_seconds: int = 900,
+        runtime: Optional[synthesizer.LocalLLMRuntime] = None,
+    ) -> None:
+        self.db_path = db_path
+        self.interval_seconds = max(60, int(interval_seconds))
+        self.runtime = runtime or synthesizer.get_llm_runtime()
+        self._stop_event = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self._lock = threading.Lock()
+        self._last_cycle_at: str = ""
+        self._last_cycle_stats: Dict[str, Any] = {}
+        self._last_error: str = ""
+        self._cycles_completed: int = 0
+
+    def start(self, *, run_loop: bool = True) -> None:
+        """Starts asynchronous LLM loader (if enabled) and background job thread immediately."""
+        self.runtime.start_background_load()
+        if not run_loop:
+            return
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return
+            self._stop_event.clear()
+            t = threading.Thread(target=self._loop, name="meridian-worker", daemon=True)
+            self._thread = t
+            t.start()
+
+    def stop(self, timeout: float = 2.0) -> None:
+        self._stop_event.set()
+        t = self._thread
+        if t and t.is_alive():
+            t.join(timeout=timeout)
+
+    def health_snapshot(self) -> Dict[str, Any]:
+        with self._lock:
+            return {
+                "worker_running": bool(self._thread and self._thread.is_alive()),
+                "cycles_completed": self._cycles_completed,
+                "last_cycle_at": self._last_cycle_at,
+                "last_cycle_stats": dict(self._last_cycle_stats),
+                "last_error": self._last_error,
+                "llm": self.runtime.status(),
+            }
+
+    def run_cycle_once(
+        self,
+        *,
+        skip_harvest: bool = False,
+        skip_facts: bool = False,
+        max_dossiers_per_cycle: int = 6,
+    ) -> Dict[str, Any]:
+        """Executes one serialized harvest -> cluster -> enrich -> synthesize -> watch cycle."""
+        init_db(self.db_path)
+        stats: Dict[str, Any] = {
+            "harvest": {},
+            "cluster": {},
+            "facts_enriched": 0,
+            "synthesized": 0,
+            "watches_checked": 0,
+        }
+
+        if not skip_harvest:
+            stats["harvest"] = harvester.harvest_all_feeds(db_path=self.db_path)
+
+        stats["cluster"] = clusterer.cluster_articles_into_dossiers(db_path=self.db_path)
+
+        # Pick active dossiers needing fact enrichment or synthesis
+        conn = get_db_connection(self.db_path)
+        try:
+            d_ids: List[int] = [
+                int(r["id"])
+                for r in conn.execute(
+                    """
+                    SELECT d.id
+                    FROM dossiers d
+                    WHERE d.status = 'active'
+                    ORDER BY d.updated_at DESC
+                    LIMIT ?
+                    """,
+                    (max_dossiers_per_cycle,),
+                ).fetchall()
+            ]
+        finally:
+            conn.close()
+
+        for did in d_ids:
+            if not skip_facts:
+                f_res = facts.enrich_dossier_facts_and_charts(did, db_path=self.db_path)
+                if f_res.get("facts_written", 0) > 0:
+                    stats["facts_enriched"] += 1
+            s_res = synthesizer.synthesize_dossier(did, db_path=self.db_path, runtime=self.runtime)
+            if s_res.get("status") == "ok":
+                stats["synthesized"] += 1
+
+        # Optional Phase 4 URL Watcher hook
+        try:
+            import watcher  # type: ignore[import-not-found]
+            if hasattr(watcher, "check_due_watched_urls"):
+                w_res = watcher.check_due_watched_urls(db_path=self.db_path, limit=10)
+                stats["watches_checked"] = int(w_res.get("checked", 0))
+        except ImportError:
+            pass
+        except Exception:
+            pass
+
+        with self._lock:
+            self._cycles_completed += 1
+            self._last_cycle_at = utc_now_iso()
+            self._last_cycle_stats = stats
+            self._last_error = ""
+        return stats
+
+    def _loop(self) -> None:
+        # Short initial delay so HTTP server binds port immediately on HF Space
+        if self._stop_event.wait(timeout=3.0):
+            return
+        while not self._stop_event.is_set():
+            try:
+                self.run_cycle_once()
+            except Exception as exc:
+                with self._lock:
+                    self._last_error = str(exc)[:220]
+            if self._stop_event.wait(timeout=self.interval_seconds):
+                break
