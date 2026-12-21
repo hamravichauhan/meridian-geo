@@ -111,6 +111,7 @@ class MeridianWorker:
             conn.close()
 
         stats["cross_verified"] = 0
+        stats["deep_analyzed"] = 0
         for row in d_rows:
             did = int(row["id"])
             imp = int(row["impact_score"] or 0)
@@ -130,6 +131,21 @@ class MeridianWorker:
             s_res = synthesizer.synthesize_dossier(did, db_path=self.db_path, runtime=self.runtime)
             if s_res.get("status") == "ok":
                 stats["synthesized"] += 1
+            # Automatically run full-text Deep Intelligence Report for top high-impact dossiers
+            if not skip_harvest and imp >= 55 and stats["deep_analyzed"] < 4:
+                try:
+                    import deep_analysis
+                    if deep_analysis.load_deep_analysis(did, db_path=self.db_path) is None:
+                        da_res = deep_analysis.generate_deep_analysis(
+                            did,
+                            fetch_full_text=True,
+                            allow_llm=True,
+                            db_path=self.db_path,
+                        )
+                        if da_res.get("status") == "ok":
+                            stats["deep_analyzed"] += 1
+                except Exception:
+                    pass
 
         # Optional Phase 4 URL Watcher hook (seed defaults once when not testing)
         try:

@@ -288,7 +288,7 @@ def ask_dossier_analyst(
         for f in facts[:10]
     ) or "(None)"
     src_txt = "\n".join(
-        f"- [{a['source_name']}] {a['title']}. {str(a.get('summary') or '')[:220]}"
+        f"- [{a['source_name']}] {a['title']}. {str(a.get('body_excerpt') or a.get('summary') or '')[:650]}"
         for a in articles[:6]
     )
     instruction = ANALYST_LENSES[lens_key]["prompt"] if lens_key in ANALYST_LENSES else clean_q

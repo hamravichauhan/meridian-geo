@@ -463,6 +463,149 @@ input, select, textarea {
   margin-bottom: 18px;
 }
 
+/* Sticky Story Section Jump Bar */
+.jump-bar {
+  position: sticky;
+  top: 68px;
+  z-index: 25;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  margin-bottom: 24px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.jump-bar::-webkit-scrollbar { display: none; }
+.jump-link {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.jump-link:hover { color: var(--ink); border-color: var(--line); background: var(--white); }
+
+/* Export / Action Toolbar */
+.action-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+/* 4-Axis Impact Breakdown Strip */
+.impact-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.bd-bar-track {
+  height: 5px;
+  background: var(--watching-bar);
+  margin-top: 4px;
+  overflow: hidden;
+}
+.bd-bar-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Causal Transmission Chain (Pure CSS Editorial Flow) */
+.chain-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.chain-step {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  padding: 14px 16px;
+  position: relative;
+}
+.chain-step-stage {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  margin-bottom: 6px;
+}
+
+/* 3-Path Scenario Cards */
+.scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.scenario-baseline { border-left: 3px solid var(--ink); }
+.scenario-escalation { border-left: 3px solid var(--broken); }
+.scenario-offramp { border-left: 3px solid var(--kept); }
+
+/* Regional Framing ("How Capitals Frame This") */
+.framing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+/* Interactive What-If Shock Simulator */
+.shock-box {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  padding: 18px 20px;
+  margin-bottom: 26px;
+}
+.shock-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  margin: 10px 0 14px;
+  cursor: pointer;
+}
+.shock-outputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+/* Deep Narrative Blocks */
+.deep-narrative-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.deep-block {
+  background: var(--white);
+  border: 1px solid var(--line);
+  padding: 18px 20px;
+}
+.deep-block p {
+  margin: 6px 0 0;
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
+/* Living Brief Changelog Pill */
+.changelog-strip {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
 /* URL Watcher Diff Viewer */
 .diff-box {
   font-family: var(--mono);
@@ -490,19 +633,36 @@ input, select, textarea {
 
 /* Responsive Breakpoints */
 @media (max-width: 1024px) {
-  .hero-grid, .matrix-grid { grid-template-columns: 1fr; }
-  .pulse-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-grid, .matrix-grid, .scenario-grid { grid-template-columns: 1fr; }
+  .pulse-strip, .chain-grid, .impact-breakdown-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 740px) {
   .site-header { position: static; }
+  .jump-bar { top: 0; }
   .desktop-nav, .counter-pill { display: none; }
   .mobile-subnav { display: block; }
-  .brief-grid, .split-grid { grid-template-columns: 1fr; }
+  .brief-grid, .split-grid, .chain-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 420px) {
-  .pulse-strip { grid-template-columns: 1fr; }
+  .pulse-strip, .impact-breakdown-grid { grid-template-columns: 1fr; }
+}
+
+/* Boardroom-Grade Print / Save PDF Stylesheet */
+@media print {
+  .site-header, .mobile-subnav, .jump-bar, .action-toolbar, .ai-analyst-box,
+  .shock-box, .chart-toolbar, .site-footer, .breadcrumbs, .btn {
+    display: none !important;
+  }
+  body { background: #ffffff !important; color: #111111 !important; font-size: 11pt; }
+  .shell { max-width: 100% !important; padding: 0 !important; }
+  .card, .lead-card, .deep-block, .kpi-tile, .chain-step {
+    border: 1px solid #cccccc !important;
+    background: #ffffff !important;
+    break-inside: avoid;
+  }
+  .scenario-grid, .chain-grid { grid-template-columns: 1fr !important; }
 }
 
 @media (max-width: 640px) {

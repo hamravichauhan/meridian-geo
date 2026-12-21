@@ -112,7 +112,11 @@ def extract_story_number_callouts(
     for art in ordered:
         src_name = str(art.get("source_name") or "Source")
         src_url = str(art.get("url") or "")
-        for field in (str(art.get("title") or ""), str(art.get("summary") or "")):
+        for field in (
+            str(art.get("title") or ""),
+            str(art.get("summary") or ""),
+            str(art.get("body_excerpt") or "")[:1400],
+        ):
             if not field:
                 continue
             for m in _STORY_NUM_RE.finditer(field):
@@ -138,3 +142,116 @@ def extract_story_number_callouts(
                 if len(callouts) >= max_items:
                     return callouts
     return callouts
+
+
+_CHOKEPOINT_PATTERNS: Dict[str, re.Pattern] = {
+    "hormuz": re.compile(r"\b(strait\s+of\s+hormuz|hormuz|persian\s+gulf\s+tanker)\b", re.IGNORECASE),
+    "bab_el_mandeb": re.compile(r"\b(red\s+sea|bab\s+el[\-\s]mandeb|houthi|gulf\s+of\s+aden)\b", re.IGNORECASE),
+    "suez": re.compile(r"\b(suez\s+canal|suez)\b", re.IGNORECASE),
+    "malacca": re.compile(r"\b(strait\s+of\s+malacca|malacca|south\s+china\s+sea\s+shipping)\b", re.IGNORECASE),
+    "panama": re.compile(r"\b(panama\s+canal)\b", re.IGNORECASE),
+    "bosporus": re.compile(r"\b(bosporus|bosphorus|black\s+sea\s+grain|black\s+sea\s+shipping)\b", re.IGNORECASE),
+    "taiwan": re.compile(r"\b(taiwan\s+strait)\b", re.IGNORECASE),
+}
+
+
+def detect_chokepoints(title: str, summary: str = "") -> List[str]:
+    """Detects strategic maritime chokepoints referenced in a story for IMF PortWatch data."""
+    blob = f"{title or ''} {summary or ''}"
+    found: List[str] = []
+    for key, rx in _CHOKEPOINT_PATTERNS.items():
+        if rx.search(blob):
+            found.append(key)
+    return found[:2]
+
+
+def build_shock_simulator(
+    dossier: Dict[str, Any],
+    facts: Sequence[Dict[str, Any]],
+    topics: Sequence[str],
+) -> Optional[Dict[str, Any]]:
+    """
+    Builds a deterministic, zero-hallucination interactive 'What-If Shock Calculator'
+    configuration strictly anchored to verified official API figures already fetched
+    for this dossier. Returns None when no relevant quantitative anchor exists.
+    """
+    topic_set = set(topics or [])
+    fact_list = list(facts or [])
+
+    # 1. Oil Price Shock Simulator (anchored to live World Bank Brent Crude price)
+    if "oil" in topic_set or "hormuz" in str(dossier.get("title", "")).lower():
+        brent = None
+        for f in fact_list:
+            nm = str(f.get("metric_name") or "").lower()
+            if "brent" in nm and f.get("raw_value"):
+                brent = f
+                break
+        if brent and float(brent["raw_value"]) > 10:
+            base_price = round(float(brent["raw_value"]), 2)
+            return {
+                "kind": "oil_shock",
+                "title": "What-If Crude Oil Shock Calculator",
+                "subtitle": f"Anchored to verified Brent crude spot price (${base_price}/bbl, {brent.get('period', '')}, {brent.get('dataset_name', '')}).",
+                "slider_label": "Brent Crude Price Move (USD / barrel)",
+                "min": -20,
+                "max": 50,
+                "step": 5,
+                "default": 15,
+                "unit": "$/bbl",
+                "base_value": base_price,
+                "base_label": f"Verified Brent ({brent.get('period', '')})",
+                "methodology": "Linear sensitivity estimate using benchmark annual net crude import volumes (India ~1.7B bbl/yr, EU ~3.6B bbl/yr, Japan ~0.9B bbl/yr).",
+            }
+
+    # 2. Bilateral Tariff Exposure Simulator (anchored to UN Comtrade bilateral trade volume)
+    if "bilateral_trade" in topic_set:
+        trade_fact = None
+        for f in fact_list:
+            nm = str(f.get("metric_name") or "").lower()
+            ds = str(f.get("dataset_name") or "").lower()
+            if ("comtrade" in ds or "bilateral" in nm or "exports to" in nm) and f.get("raw_value"):
+                trade_fact = f
+                break
+        if trade_fact and float(trade_fact["raw_value"]) > 0.1:
+            base_bn = round(float(trade_fact["raw_value"]), 2)
+            return {
+                "kind": "tariff_shock",
+                "title": "What-If Tariff Exposure Calculator",
+                "subtitle": f"Anchored to verified {trade_fact['metric_name']} (${base_bn}B, {trade_fact.get('period', '')}, {trade_fact.get('dataset_name', '')}).",
+                "slider_label": "Effective Tariff Rate (%)",
+                "min": 5,
+                "max": 60,
+                "step": 5,
+                "default": 25,
+                "unit": "%",
+                "base_value": base_bn,
+                "base_label": str(trade_fact["metric_name"]),
+                "methodology": "Direct static duty impact = verified annual bilateral trade flow × effective tariff rate (before demand substitution).",
+            }
+
+    # 3. Central Bank Policy Rate Simulator (anchored to BIS policy rate)
+    if "rates_inflation" in topic_set or "sanctions_debt" in topic_set:
+        rate_fact = None
+        for f in fact_list:
+            nm = str(f.get("metric_name") or "").lower()
+            if "policy rate" in nm and f.get("raw_value") is not None:
+                rate_fact = f
+                break
+        if rate_fact:
+            base_rate = round(float(rate_fact["raw_value"]), 2)
+            return {
+                "kind": "rate_shock",
+                "title": "What-If Policy Rate Move Simulator",
+                "subtitle": f"Anchored to verified {rate_fact['metric_name']} ({base_rate}%, {rate_fact.get('period', '')}, {rate_fact.get('dataset_name', '')}).",
+                "slider_label": "Policy Rate Shift (basis points)",
+                "min": -150,
+                "max": 200,
+                "step": 25,
+                "default": 50,
+                "unit": "bps",
+                "base_value": base_rate,
+                "base_label": str(rate_fact["metric_name"]),
+                "methodology": "Direct policy-rate arithmetic: new rate = verified BIS baseline + bps shift/100; illustrates sovereign refinancing spread pressure.",
+            }
+
+    return None

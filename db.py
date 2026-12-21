@@ -478,6 +478,33 @@ def init_db(db_path: str = "") -> str:
         );
         """)
 
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS dossier_deep_analysis (
+            dossier_id            INTEGER PRIMARY KEY REFERENCES dossiers(id) ON DELETE CASCADE,
+            bottom_line           TEXT NOT NULL DEFAULT '',
+            narrative_json        TEXT NOT NULL DEFAULT '{}',
+            actors_json           TEXT NOT NULL DEFAULT '[]',
+            transmission_json     TEXT NOT NULL DEFAULT '[]',
+            winners_losers_json   TEXT NOT NULL DEFAULT '{}',
+            scenarios_json        TEXT NOT NULL DEFAULT '[]',
+            regional_framing_json TEXT NOT NULL DEFAULT '[]',
+            unknowns_json         TEXT NOT NULL DEFAULT '[]',
+            sources_read_count    INTEGER NOT NULL DEFAULT 0,
+            analysis_mode         TEXT NOT NULL DEFAULT 'deterministic',
+            generated_at          TEXT NOT NULL
+        );
+        """)
+
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS dossier_updates (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            dossier_id      INTEGER NOT NULL REFERENCES dossiers(id) ON DELETE CASCADE,
+            event_type      TEXT NOT NULL,
+            summary         TEXT NOT NULL,
+            created_at      TEXT NOT NULL
+        );
+        """)
+
         # Indexes
         cur.execute("CREATE INDEX IF NOT EXISTS idx_articles_dossier ON articles(dossier_id);")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_articles_pillar_pub ON articles(pillar, published_at DESC);")
@@ -487,6 +514,7 @@ def init_db(db_path: str = "") -> str:
         cur.execute("CREATE INDEX IF NOT EXISTS idx_facts_dossier ON dossier_facts(dossier_id);")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_snapshots_watch ON page_snapshots(watched_url_id, id DESC);")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_subs_watch ON watch_subscriptions(watched_url_id, active);")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_dossier_updates_did ON dossier_updates(dossier_id, id DESC);")
 
         # FTS5 Virtual Tables
         cur.execute("""

@@ -44,6 +44,7 @@ from fastapi.templating import Jinja2Templates
 import ai_analyst
 import config as _cfg
 import db
+import deep_analysis
 import hf_sync
 import hubs
 import visuals
@@ -450,7 +451,7 @@ def brief_detail_page(request: Request, slug: str):
         art_rows = [
             dict(r)
             for r in conn.execute(
-                "SELECT title, summary, source_name, source_tier, url, published_at FROM articles WHERE dossier_id = ? ORDER BY source_tier ASC, published_at DESC LIMIT 8",
+                "SELECT id, title, summary, body_excerpt, source_name, source_tier, region, url, published_at FROM articles WHERE dossier_id = ? ORDER BY source_tier ASC, published_at DESC LIMIT 10",
                 (did,),
             ).fetchall()
         ]
@@ -464,6 +465,39 @@ def brief_detail_page(request: Request, slug: str):
 
     for f in fact_rows:
         f["safe_source_url"] = db.sanitize_http_url(f.get("source_url", ""))
+
+    # Load persisted deep analysis (<1ms) or construct zero-latency instant structured baseline
+    persisted_deep = deep_analysis.load_deep_analysis(did)
+    deep_is_persisted = persisted_deep is not None
+    summary_blob = " ".join(str(a.get("summary") or "") for a in art_rows[:3])
+    story_topics = visuals.detect_story_topics(str(d.get("title") or ""), summary_blob, pillar=str(d.get("pillar") or "trade"))
+
+    if persisted_deep is not None:
+        deep_ctx = persisted_deep
+    else:
+        prior_chapters = [
+            c for c in ((parent_arc or {}).get("chapters") or [])
+            if str(c.get("slug") or "") != slug
+        ]
+        instant = deep_analysis._synthesize_deep_deterministic(
+            d, art_rows, fact_rows, story_topics, {}, prior_chapters
+        )
+        instant["narrative"]["safe_wiki_url"] = ""
+        deep_ctx = {
+            "bottom_line": instant["bottom_line"],
+            "narrative": instant["narrative"],
+            "actors": instant["actors"],
+            "transmission": instant["transmission"],
+            "winners_losers": instant["winners_losers"],
+            "scenarios": instant["scenarios"],
+            "regional_framing": deep_analysis.build_regional_framing(art_rows),
+            "unknowns": deep_analysis.build_unknowns_list(d, art_rows, fact_rows),
+            "sources_read_count": sum(1 for a in art_rows if len(str(a.get("body_excerpt") or "")) >= 120),
+            "generated_at": "",
+        }
+
+    shock_sim = visuals.build_shock_simulator(d, fact_rows, story_topics)
+    brief_updates = deep_analysis.get_dossier_updates(did, limit=5)
 
     quotes = _safe_json_loads(d.get("quotes_json"), [])
     for q_obj in quotes:
@@ -539,6 +573,11 @@ def brief_detail_page(request: Request, slug: str):
         {
             "active_nav": "briefs",
             "dossier": dossier_ctx,
+            "deep": deep_ctx,
+            "deep_is_persisted": deep_is_persisted,
+            "shock_sim": shock_sim,
+            "shock_sim_json": json.dumps(shock_sim) if shock_sim else "",
+            "brief_updates": brief_updates,
             "facts": fact_rows,
             "key_kpis": fact_rows[:4],
             "story_numbers": story_numbers,
@@ -762,6 +801,95 @@ async def api_ask_dossier_ai(request: Request, slug: str):
         return JSONResponse(result)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/v1/dossiers/{slug}/deepen")
+def api_deepen_dossier(request: Request, slug: str):
+    """Triggers on-demand full-text Deep Intelligence Report generation and caches in SQLite."""
+    client_ip = request.client.host if request.client else "unknown"
+    if not _check_rate_limit(f"deepen:{client_ip}", limit_per_hour=20):
+        raise HTTPException(status_code=429, detail="Deep analysis rate limit exceeded. Please wait briefly.")
+
+    conn = db.get_db_connection()
+    try:
+        row = conn.execute("SELECT id FROM dossiers WHERE slug = ? LIMIT 1", (slug,)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Intelligence brief not found.")
+
+    did = int(row["id"])
+    existing = deep_analysis.load_deep_analysis(did)
+    if existing is not None:
+        return JSONResponse({"status": "ok", "dossier_id": did, "already_deepened": True})
+
+    res = deep_analysis.generate_deep_analysis(did, fetch_full_text=True, allow_llm=True)
+    return JSONResponse(res)
+
+
+@app.get("/api/v1/dossiers/{slug}/export.md")
+def api_export_dossier_markdown(request: Request, slug: str):
+    """Exports a clean, citation-ready Markdown intelligence brief for creators & analysts."""
+    conn = db.get_db_connection()
+    try:
+        row = conn.execute("SELECT * FROM dossiers WHERE slug = ? LIMIT 1", (slug,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Intelligence brief not found.")
+        d = dict(row)
+        did = int(d["id"])
+        fact_rows = [
+            dict(r)
+            for r in conn.execute("SELECT * FROM dossier_facts WHERE dossier_id = ? ORDER BY id ASC", (did,)).fetchall()
+        ]
+        art_rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT title, summary, body_excerpt, source_name, source_tier, region, url, published_at FROM articles WHERE dossier_id = ? ORDER BY source_tier ASC, published_at DESC LIMIT 10",
+                (did,),
+            ).fetchall()
+        ]
+    finally:
+        conn.close()
+
+    for f in fact_rows:
+        f["safe_source_url"] = db.sanitize_http_url(f.get("source_url", ""))
+    story_numbers = visuals.extract_story_number_callouts(art_rows, max_items=4)
+    for sn in story_numbers:
+        sn["safe_url"] = db.sanitize_http_url(sn.get("url", ""))
+    timeline = _safe_json_loads(d.get("timeline_json"), [])
+    for ev in timeline:
+        if isinstance(ev, dict):
+            ev["safe_url"] = db.sanitize_http_url(ev.get("url", ""))
+
+    imp_score = int(d.get("impact_score") or 0)
+    dossier_ctx = {
+        "title": str(d["title"]),
+        "slug": str(d["slug"]),
+        "pillar": str(d["pillar"]),
+        "pillar_label": str(_cfg.PILLARS.get(str(d["pillar"]), {}).get("short", str(d["pillar"]).title())),
+        "event_date": str(d["event_date"]),
+        "impact_score": imp_score,
+        "impact_tier": "High" if imp_score >= 60 else ("Medium" if imp_score >= 35 else "Low"),
+        "source_count": int(d.get("source_count") or 1),
+        "brief_bullets": _safe_json_loads(d.get("brief_bullets_json"), []),
+        "timeline": timeline,
+    }
+    deep_obj = deep_analysis.load_deep_analysis(did)
+    if deep_obj is None:
+        summary_blob = " ".join(str(a.get("summary") or "") for a in art_rows[:3])
+        topics = visuals.detect_story_topics(dossier_ctx["title"], summary_blob, pillar=dossier_ctx["pillar"])
+        deep_obj = deep_analysis._synthesize_deep_deterministic(d, art_rows, fact_rows, topics, {}, [])
+
+    base = str(request.base_url).rstrip("/")
+    md = deep_analysis.build_markdown_export(
+        dossier_ctx, deep_obj, fact_rows, story_numbers, canonical_url=f"{base}/brief/{slug}"
+    )
+    safe_slug = "".join(c for c in slug if c.isalnum() or c in ("-", "_"))[:60] or "brief"
+    return Response(
+        content=md,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'inline; filename="meridian_{safe_slug}.md"'},
+    )
 
 
 @app.get("/api/v1/countries")

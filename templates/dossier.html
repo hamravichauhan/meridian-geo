@@ -6,7 +6,7 @@
 {% endblock %}
 
 {% block content %}
-<!-- Contextual Breadcrumbs (Upgrade #3) -->
+<!-- Contextual Breadcrumbs -->
 <nav class="breadcrumbs" aria-label="Breadcrumb">
     <a href="/">World</a>
     <span aria-hidden="true">&rsaquo;</span>
@@ -18,7 +18,7 @@
 </nav>
 
 <article>
-    <header style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
+    <header style="padding-bottom:18px; margin-bottom:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                 <span class="tag">{{ dossier.pillar_label }}</span>
@@ -38,26 +38,111 @@
             <span>· <a href="/methodology" style="text-decoration:underline;">Fact-checked against official datasets</a></span>
         </div>
 
-        <!-- Sideways Pivot Strip (Upgrade #5: Parent Story Arc + Affected Country Hubs) -->
-        {% if parent_arc or dossier.countries %}
-        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:16px;">
-            {% if parent_arc %}
-            <a href="/arcs" class="chip" style="min-height:32px; padding:4px 10px; border-color:var(--accent); color:var(--accent-text);">
-                Story Arc: {{ parent_arc.title }} ({{ parent_arc.chapter_count }} chapters) &rarr;
-            </a>
-            {% endif %}
-            {% for c in dossier.countries[:3] %}
-            <a href="/country/{{ c }}" class="chip" style="min-height:32px; padding:4px 10px;">
-                {{ country_names.get(c, c) }} Exposure &rarr;
-            </a>
-            {% endfor %}
+        <!-- Sideways Pivots + Creator/Analyst Export Pack Toolbar -->
+        <div class="action-toolbar">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                {% if parent_arc %}
+                <a href="/arcs" class="chip" style="min-height:34px; padding:4px 10px; border-color:var(--accent); color:var(--accent-text);">
+                    Story Arc: {{ parent_arc.title }} ({{ parent_arc.chapter_count }}) &rarr;
+                </a>
+                {% endif %}
+                {% for c in dossier.countries[:3] %}
+                <a href="/country/{{ c }}" class="chip" style="min-height:34px; padding:4px 10px;">
+                    {{ country_names.get(c, c) }} Exposure &rarr;
+                </a>
+                {% endfor %}
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                {% if not deep_is_persisted %}
+                <button type="button" id="deepenBtn" class="btn sm primary">Deepen Full-Text Report</button>
+                {% endif %}
+                <button type="button" id="copyMdBtn" class="btn sm">Copy Markdown</button>
+                <button type="button" id="copyCiteBtn" class="btn sm">Copy Citation</button>
+                <button type="button" id="printBriefBtn" class="btn sm">Print / PDF</button>
+            </div>
+        </div>
+
+        <!-- Living Brief Changelog (When Updates Exist) -->
+        {% if brief_updates %}
+        <div class="changelog-strip">
+            <span class="mono" style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--accent-text); margin-right:8px;">Living Brief Log</span>
+            <span>{{ brief_updates[0].created_at }} UTC — {{ brief_updates[0].summary }}</span>
         </div>
         {% endif %}
 
-        <!-- EXECUTIVE TOP 1: Key Takeaways -->
-        <div class="lead-card">
+        <!-- Transparent 4-Axis Impact Breakdown (Expandable) -->
+        {% if dossier.impact_score %}
+        <details style="margin-bottom:16px; border:1px solid var(--line); background:var(--white); padding:10px 14px;">
+            <summary class="mono" style="font-size:11.5px; cursor:pointer; font-weight:600; color:var(--ink);">
+                WHY THIS SCORED {{ dossier.impact_score }}/100 — 4-AXIS IMPACT BREAKDOWN
+            </summary>
+            <div class="impact-breakdown-grid">
+                <div>
+                    <div class="mono muted" style="font-size:11px;">CORROBORATION: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.corroboration }}/35</strong></div>
+                    <div class="bd-bar-track"><div class="bd-bar-fill" style="width:{{ (dossier.impact_breakdown.corroboration * 100 / 35) | int }}%;"></div></div>
+                </div>
+                <div>
+                    <div class="mono muted" style="font-size:11px;">OFFICIAL WEIGHT: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.official }}/25</strong></div>
+                    <div class="bd-bar-track"><div class="bd-bar-fill" style="width:{{ (dossier.impact_breakdown.official * 100 / 25) | int }}%;"></div></div>
+                </div>
+                <div>
+                    <div class="mono muted" style="font-size:11px;">GLOBAL SPILLOVER: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.geo_weight }}/25</strong></div>
+                    <div class="bd-bar-track"><div class="bd-bar-fill" style="width:{{ (dossier.impact_breakdown.geo_weight * 100 / 25) | int }}%;"></div></div>
+                </div>
+                <div>
+                    <div class="mono muted" style="font-size:11px;">SHOCK SEVERITY: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.shock }}/15</strong></div>
+                    <div class="bd-bar-track"><div class="bd-bar-fill" style="width:{{ (dossier.impact_breakdown.shock * 100 / 15) | int }}%;"></div></div>
+                </div>
+            </div>
+        </details>
+        {% endif %}
+    </header>
+
+    <!-- Sticky Section Jump Bar -->
+    <nav class="jump-bar" aria-label="Brief sections">
+        <a href="#summary" class="jump-link">Summary</a>
+        {% if charts %}<a href="#charts" class="jump-link">Visual Data</a>{% endif %}
+        {% if shock_sim %}<a href="#shock-sim" class="jump-link">What-If Simulator</a>{% endif %}
+        <a href="#deep-dive" class="jump-link">Deep Dive</a>
+        {% if deep.actors %}<a href="#actors" class="jump-link">Actors &amp; Leverage</a>{% endif %}
+        {% if deep.transmission %}<a href="#transmission" class="jump-link">Impact Chain</a>{% endif %}
+        {% if deep.scenarios %}<a href="#scenarios" class="jump-link">Scenarios</a>{% endif %}
+        {% if deep.regional_framing and deep.regional_framing.blocs %}<a href="#capitals" class="jump-link">How Capitals Frame</a>{% endif %}
+        <a href="#ask-ai" class="jump-link">Ask Analyst</a>
+        <a href="#receipts" class="jump-link">Receipts &amp; Sources</a>
+    </nav>
+
+    <!-- LAYER 1: 20-SECOND EXECUTIVE VERDICT -->
+    <section id="summary" style="margin-bottom:24px;" aria-label="Executive verdict">
+        {% if deep.bottom_line %}
+        <div class="lead-card" style="margin-bottom:14px;">
+            <div class="mono accent-text" style="font-size:11px; font-weight:700; margin-bottom:6px;">THE BOTTOM LINE</div>
+            <p style="margin:0; font-size:16.5px; line-height:1.55; font-weight:500; color:var(--ink);">{{ deep.bottom_line }}</p>
+        </div>
+        {% endif %}
+
+        {% if story_numbers %}
+        <div style="margin-bottom:16px;">
+            <h2 class="mono muted" style="font-size:12px; font-weight:600; text-transform:uppercase; margin:0 0 8px;">Key Figures in This Event</h2>
+            <div class="story-nums-grid">
+                {% for sn in story_numbers %}
+                <div class="kpi-tile">
+                    <span class="kpi-value accent-text">{{ sn.value }}</span>
+                    <span style="font-size:13px; color:var(--ink); line-height:1.35;">{{ sn.context }}</span>
+                    <span class="mono muted" style="font-size:11px; margin-top:4px;">
+                        {% if sn.safe_url %}
+                        <a href="{{ sn.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ sn.source }} &nearr;</a>
+                        {% else %}{{ sn.source }}{% endif %}
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card">
             <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">KEY TAKEAWAYS</div>
-            <ul class="brief-bullets">
+            <ul class="brief-bullets" style="margin:0;">
                 {% for b in dossier.brief_bullets %}
                 <li>{{ b }}</li>
                 {% else %}
@@ -65,31 +150,11 @@
                 {% endfor %}
             </ul>
         </div>
-    </header>
-
-    <!-- EXECUTIVE TOP 2: Story-Specific Numbers (Verbatim From This Event) -->
-    {% if story_numbers %}
-    <section style="margin-bottom:22px;" aria-label="Numbers from this event">
-        <h2 style="font-size:14px; margin:0 0 10px; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">Key Figures in This Event</h2>
-        <div class="story-nums-grid">
-            {% for sn in story_numbers %}
-            <div class="kpi-tile">
-                <span class="kpi-value accent-text">{{ sn.value }}</span>
-                <span style="font-size:13px; color:var(--ink); line-height:1.35;">{{ sn.context }}</span>
-                <span class="mono muted" style="font-size:11px; margin-top:4px;">
-                    {% if sn.safe_url %}
-                    <a href="{{ sn.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ sn.source }} &nearr;</a>
-                    {% else %}{{ sn.source }}{% endif %}
-                </span>
-            </div>
-            {% endfor %}
-        </div>
     </section>
-    {% endif %}
 
-    <!-- EXECUTIVE TOP 3: Story-Adaptive Interactive Data Graphs -->
+    <!-- LAYER 2: STORY-ADAPTIVE VISUAL DATA & INTERACTIVE WHAT-IF SIMULATOR -->
     {% if charts %}
-    <section id="charts" class="card" style="margin-bottom:26px;" aria-label="Interactive official data charts">
+    <section id="charts" class="card" style="margin-bottom:22px;" aria-label="Interactive official data charts">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
             <h2 style="font-size:var(--text-xl); margin:0;">Visual Data &amp; Context</h2>
             <span class="mono muted" style="font-size:12px;">Event date: {{ dossier.event_date }}</span>
@@ -122,33 +187,144 @@
     </section>
     {% endif %}
 
-    <!-- EXECUTIVE TOP 4: What Happens Next — 3-Horizon Impact -->
-    {% if dossier.impact_matrix.immediate or dossier.impact_matrix.medium_term or dossier.impact_matrix.structural %}
-    <section id="impact-matrix" style="margin-bottom:26px;" aria-label="3-horizon future impact matrix">
-        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">What Happens Next — 3-Horizon Impact</h2>
-        <div class="matrix-grid">
-            <div class="card horizon-immediate">
-                <div class="mono accent-text" style="font-size:11px; font-weight:600; margin-bottom:6px;">0–30 DAYS · IMMEDIATE</div>
-                <ul class="brief-bullets" style="font-size:14px; margin:0;">
-                    {% for item in dossier.impact_matrix.immediate %}<li>{{ item }}</li>{% endfor %}
+    {% if shock_sim %}
+    <section id="shock-sim" class="shock-box" aria-label="Interactive what-if exposure calculator" data-shock-spec="{{ shock_sim_json }}">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;">
+            <h2 style="font-size:18px; margin:0;">{{ shock_sim.title }}</h2>
+            <span class="mono accent-text" id="shockCurrentVal" style="font-size:15px; font-weight:700;"></span>
+        </div>
+        <p class="muted" style="font-size:13.5px; margin:4px 0 8px;">{{ shock_sim.subtitle }}</p>
+        <label for="shockSlider" class="mono muted" style="font-size:11.5px; display:block;">{{ shock_sim.slider_label }}</label>
+        <input id="shockSlider" type="range" class="shock-slider"
+               min="{{ shock_sim.min }}" max="{{ shock_sim.max }}"
+               step="{{ shock_sim.step }}" value="{{ shock_sim.default }}">
+        <div id="shockOutputs" class="shock-outputs"></div>
+        <div class="mono muted" style="font-size:11px; margin-top:10px;">{{ shock_sim.methodology }}</div>
+    </section>
+    {% endif %}
+
+    <!-- LAYER 3: DEEP INTELLIGENCE BRIEF (3-PART NARRATIVE) -->
+    {% if deep.narrative %}
+    <section id="deep-dive" style="margin-bottom:26px;" aria-label="Deep intelligence narrative">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <h2 style="font-size:var(--text-xl); margin:0;">Deep Intelligence Brief</h2>
+            {% if deep.sources_read_count %}<span class="mono muted" style="font-size:12px;">Synthesized from {{ deep.sources_read_count }} full-text source{% if deep.sources_read_count != 1 %}s{% endif %}</span>{% endif %}
+        </div>
+        <div class="deep-narrative-grid">
+            {% if deep.narrative.trigger %}
+            <div class="deep-block">
+                <div class="mono accent-text" style="font-size:11px; font-weight:700;">1. WHAT TRIGGERED THIS</div>
+                <p>{{ deep.narrative.trigger }}</p>
+            </div>
+            {% endif %}
+            {% if deep.narrative.mechanics %}
+            <div class="deep-block">
+                <div class="mono" style="font-size:11px; font-weight:700; color:var(--ink);">2. MECHANICS &amp; STAKES</div>
+                <p>{{ deep.narrative.mechanics }}</p>
+            </div>
+            {% endif %}
+            {% if deep.narrative.historical_context %}
+            <div class="deep-block">
+                <div class="mono muted" style="font-size:11px; font-weight:700;">3. HISTORICAL CONTEXT &amp; HOW WE GOT HERE</div>
+                <p>{{ deep.narrative.historical_context }}</p>
+                {% if deep.narrative.safe_wiki_url %}
+                <div class="mono muted" style="font-size:11.5px; margin-top:8px;">
+                    Background reference: <a href="{{ deep.narrative.safe_wiki_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">{{ deep.narrative.wiki_title or 'Wikipedia' }} &nearr;</a>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- LAYER 4: KEY ACTORS & LEVERAGE MATRIX -->
+    {% if deep.actors %}
+    <section id="actors" style="margin-bottom:26px;" aria-label="Key actors and leverage matrix">
+        <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Key Actors &amp; Leverage Matrix</h2>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Actor</th>
+                        <th>Position in This Event</th>
+                        <th>Leverage / Macro Baseline</th>
+                        <th>Exposure / Vulnerability</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ac in deep.actors %}
+                    <tr>
+                        <td data-label="Actor">
+                            <a href="/country/{{ ac.iso3 }}" style="font-weight:700; text-decoration:underline; text-underline-offset:2px;">{{ ac.actor }}</a>
+                        </td>
+                        <td data-label="Position">{{ ac.position }}</td>
+                        <td data-label="Leverage" class="mono" style="font-size:12.5px;">{{ ac.leverage }}</td>
+                        <td data-label="Vulnerability">{{ ac.vulnerability }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- LAYER 5: CAUSAL TRANSMISSION CHAIN & WINNERS / LOSERS -->
+    {% if deep.transmission or (deep.winners_losers and (deep.winners_losers.winners or deep.winners_losers.losers)) %}
+    <section id="transmission" style="margin-bottom:26px;" aria-label="Transmission chain and exposure board">
+        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">How This Hits the Real World</h2>
+
+        {% if deep.transmission %}
+        <div class="chain-grid">
+            {% for step in deep.transmission %}
+            <div class="chain-step">
+                <div class="chain-step-stage">{{ step.stage }}</div>
+                <div style="font-size:14px; line-height:1.45; color:var(--ink);">{{ step.detail }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if deep.winners_losers and (deep.winners_losers.winners or deep.winners_losers.losers) %}
+        <div class="split-grid">
+            <div class="card" style="border-left:3px solid var(--kept);">
+                <div class="mono" style="font-size:11px; font-weight:700; color:var(--kept); margin-bottom:8px;">WHO GAINS LEVERAGE OR SHARE</div>
+                <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
+                    {% for w in deep.winners_losers.winners %}<li>{{ w }}</li>{% endfor %}
                 </ul>
             </div>
-            <div class="card horizon-medium">
-                <div class="mono" style="font-size:11px; font-weight:600; color:var(--partial); margin-bottom:6px;">3–12 MONTHS · MEDIUM-TERM</div>
-                <ul class="brief-bullets" style="font-size:14px; margin:0;">
-                    {% for item in dossier.impact_matrix.medium_term %}<li>{{ item }}</li>{% endfor %}
-                </ul>
-            </div>
-            <div class="card horizon-structural">
-                <div class="mono" style="font-size:11px; font-weight:600; color:var(--kept); margin-bottom:6px;">1–5 YEARS · STRUCTURAL</div>
-                <ul class="brief-bullets" style="font-size:14px; margin:0;">
-                    {% for item in dossier.impact_matrix.structural %}<li>{{ item }}</li>{% endfor %}
+            <div class="card" style="border-left:3px solid var(--broken);">
+                <div class="mono" style="font-size:11px; font-weight:700; color:var(--broken); margin-bottom:8px;">WHO ABSORBS COST OR RISK</div>
+                <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
+                    {% for l in deep.winners_losers.losers %}<li>{{ l }}</li>{% endfor %}
                 </ul>
             </div>
         </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <!-- LAYER 6: SCENARIO TREE & WATCH-TRIGGERS -->
+    {% if deep.scenarios %}
+    <section id="scenarios" style="margin-bottom:26px;" aria-label="Forward scenarios and watch triggers">
+        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">What Happens Next — Scenario Tree</h2>
+        <div class="scenario-grid">
+            {% for sc in deep.scenarios %}
+            <div class="card {% if loop.index == 1 %}scenario-baseline horizon-immediate{% elif loop.index == 2 %}scenario-escalation horizon-medium{% else %}scenario-offramp horizon-structural{% endif %}">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
+                    <strong style="font-size:15.5px;">{{ sc.path }}</strong>
+                    <span class="tag">{{ sc.tag }}</span>
+                </div>
+                <p style="font-size:14.5px; line-height:1.5; margin:0 0 10px;">{{ sc.summary }}</p>
+                <div class="mono muted" style="font-size:11.5px; border-top:1px dashed var(--line); padding-top:8px;">
+                    {{ sc.trigger }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
 
         {% if dossier.impact_matrix.watch_triggers %}
-        <div class="card" style="margin-top:14px;">
+        <div class="card">
             <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:8px;">UPCOMING WATCH-TRIGGERS</div>
             <div style="display:flex; flex-direction:column; gap:8px;">
                 {% for trig in dossier.impact_matrix.watch_triggers %}
@@ -168,11 +344,50 @@
     </section>
     {% endif %}
 
-    <!-- EXECUTIVE TOP 5: Ask Meridian Analyst -->
+    <!-- LAYER 7A: HOW CAPITALS FRAME THIS (MULTI-REGION BLINDSPOT MATRIX) -->
+    {% if deep.regional_framing and deep.regional_framing.blocs %}
+    <section id="capitals" style="margin-bottom:26px;" aria-label="How different capitals frame this story">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+            <h2 style="font-size:var(--text-xl); margin:0;">How Capitals Frame This</h2>
+            <span class="mono muted" style="font-size:12px;">{{ deep.regional_framing.blocs | length }} regional perspective{% if deep.regional_framing.blocs | length != 1 %}s{% endif %}</span>
+        </div>
+        {% if deep.regional_framing.blindspot_note %}
+        <p class="muted" style="font-size:13.5px; margin:0 0 12px;">{{ deep.regional_framing.blindspot_note }}</p>
+        {% endif %}
+        <div class="framing-grid">
+            {% for bloc in deep.regional_framing.blocs %}
+            <div class="card" style="padding:14px 16px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+                    <span class="mono" style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--ink);">{{ bloc.bloc_label }}</span>
+                    <span class="tag">{{ bloc.source_count }} source{% if bloc.source_count != 1 %}s{% endif %}</span>
+                </div>
+                <div style="font-size:14px; font-weight:600; line-height:1.35; margin-bottom:6px;">
+                    {% if bloc.safe_url %}
+                    <a href="{{ bloc.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline; text-underline-offset:2px;">{{ bloc.lead_headline }}</a>
+                    {% else %}{{ bloc.lead_headline }}{% endif %}
+                </div>
+                <div class="mono muted" style="font-size:11px;">Lead desk: {{ bloc.lead_source }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- LAYER 7B: RADICAL HONESTY — WHAT REMAINS UNCONFIRMED -->
+    {% if deep.unknowns %}
+    <section class="card" style="margin-bottom:26px; border-left:3px solid var(--partial);" aria-label="What remains unconfirmed">
+        <div class="mono" style="font-size:11.5px; font-weight:700; color:var(--partial); margin-bottom:8px;">WHAT WE DON'T KNOW YET (UNCONFIRMED)</div>
+        <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
+            {% for unk in deep.unknowns %}<li>{{ unk }}</li>{% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <!-- LAYER 7C: INTERACTIVE ASK MERIDIAN ANALYST -->
     <section id="ask-ai" class="ai-analyst-box" style="margin-bottom:32px;" aria-label="Ask Meridian Analyst">
         <div style="margin-bottom:10px;">
             <h2 style="font-size:17px; margin:0 0 2px;">Ask Meridian Analyst</h2>
-            <p class="muted" style="font-size:13.5px; margin:0;">Get a plain-English breakdown grounded strictly in this brief's verified sources and official numbers.</p>
+            <p class="muted" style="font-size:13.5px; margin:0;">Ask any follow-up question grounded strictly in this brief's verified sources and official numbers.</p>
         </div>
 
         <div class="chip-strip" style="margin-bottom:10px;">
@@ -190,8 +405,8 @@
         <div id="aiAnalystOutput" class="ai-output" aria-live="polite"></div>
     </section>
 
-    <!-- ================= ANALYST PROOF BOTTOM HALF ================= -->
-    <div style="border-top:2px solid var(--line); padding-top:24px; margin-bottom:20px;">
+    <!-- ================= VERIFICATION & PRIMARY RECEIPTS ================= -->
+    <div id="receipts" style="border-top:2px solid var(--line); padding-top:24px; margin-bottom:20px;">
         <div class="mono muted" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em;">VERIFICATION &amp; PRIMARY DATA RECEIPTS</div>
     </div>
 
@@ -325,14 +540,126 @@
 <script>
 (function () {
     var slug = {{ dossier.slug | tojson }};
-    var out = document.getElementById('aiAnalystOutput');
-    var form = document.getElementById('askAnalystForm');
-    var input = document.getElementById('askAnalystInput');
-    var submitBtn = document.getElementById('askAnalystSubmit');
+    var briefTitle = {{ dossier.title | tojson }};
+    var eventDate = {{ dossier.event_date | tojson }};
 
     function esc(s) {
         return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
+
+    // 1. Export Pack Toolbar (Markdown, Citation, Print/PDF, On-Demand Deepen)
+    var copyMdBtn = document.getElementById('copyMdBtn');
+    if (copyMdBtn) {
+        copyMdBtn.addEventListener('click', async function () {
+            var orig = copyMdBtn.textContent;
+            copyMdBtn.textContent = 'Copying...';
+            try {
+                var res = await fetch('/api/v1/dossiers/' + encodeURIComponent(slug) + '/export.md');
+                var md = await res.text();
+                await navigator.clipboard.writeText(md);
+                copyMdBtn.textContent = 'Copied Markdown';
+                setTimeout(function () { copyMdBtn.textContent = orig; }, 1800);
+            } catch (e) {
+                window.open('/api/v1/dossiers/' + encodeURIComponent(slug) + '/export.md', '_blank');
+                copyMdBtn.textContent = orig;
+            }
+        });
+    }
+
+    var copyCiteBtn = document.getElementById('copyCiteBtn');
+    if (copyCiteBtn) {
+        copyCiteBtn.addEventListener('click', async function () {
+            var cite = 'Meridian Intelligence Brief: "' + briefTitle + '" (' + eventDate + '). ' + window.location.href;
+            try {
+                await navigator.clipboard.writeText(cite);
+                copyCiteBtn.textContent = 'Copied Citation';
+                setTimeout(function () { copyCiteBtn.textContent = 'Copy Citation'; }, 1800);
+            } catch (e) {}
+        });
+    }
+
+    var printBtn = document.getElementById('printBriefBtn');
+    if (printBtn) {
+        printBtn.addEventListener('click', function () { window.print(); });
+    }
+
+    var deepenBtn = document.getElementById('deepenBtn');
+    if (deepenBtn) {
+        deepenBtn.addEventListener('click', async function () {
+            deepenBtn.disabled = true;
+            deepenBtn.textContent = 'Reading Full Sources...';
+            try {
+                var res = await fetch('/api/v1/dossiers/' + encodeURIComponent(slug) + '/deepen', { method: 'POST' });
+                if (res.ok) {
+                    window.location.reload();
+                    return;
+                }
+                deepenBtn.textContent = 'Try Again';
+                deepenBtn.disabled = false;
+            } catch (e) {
+                deepenBtn.textContent = 'Connection Error';
+                deepenBtn.disabled = false;
+            }
+        });
+    }
+
+    // 2. Interactive What-If Shock Calculator (100% Deterministic Verified Math)
+    var shockBox = document.getElementById('shock-sim');
+    var shockSlider = document.getElementById('shockSlider');
+    var shockCur = document.getElementById('shockCurrentVal');
+    var shockOut = document.getElementById('shockOutputs');
+    if (shockBox && shockSlider && shockOut) {
+        try {
+            var spec = JSON.parse(shockBox.getAttribute('data-shock-spec') || '{}');
+            function tile(label, val, sub) {
+                return '<div class="kpi-tile"><span class="kpi-label">' + esc(label) + '</span>' +
+                       '<span class="kpi-value">' + esc(val) + '</span>' +
+                       '<span class="kpi-sub">' + esc(sub) + '</span></div>';
+            }
+            function renderShock() {
+                var v = parseFloat(shockSlider.value);
+                var base = parseFloat(spec.base_value || 0);
+                if (spec.kind === 'oil_shock') {
+                    var newP = Math.max(10, base + v);
+                    var pct = base > 0 ? ((v / base) * 100).toFixed(1) : '0.0';
+                    var sign = v >= 0 ? '+' : '';
+                    shockCur.textContent = sign + '$' + v + '/bbl -> $' + newP.toFixed(2) + '/bbl (' + sign + pct + '%)';
+                    var indDelta = (v * 1.7).toFixed(1);
+                    var euDelta = (v * 3.6).toFixed(1);
+                    var jpnDelta = (v * 0.9).toFixed(1);
+                    shockOut.innerHTML =
+                        tile('Simulated Brent', '$' + newP.toFixed(2), 'vs $' + base.toFixed(2) + ' baseline') +
+                        tile('India Import Bill', (v >= 0 ? '+$' : '-$') + Math.abs(indDelta) + 'B/yr', '~1.7B bbl/yr net imports') +
+                        tile('EU Import Bill', (v >= 0 ? '+$' : '-$') + Math.abs(euDelta) + 'B/yr', '~3.6B bbl/yr net imports') +
+                        tile('Japan Import Bill', (v >= 0 ? '+$' : '-$') + Math.abs(jpnDelta) + 'B/yr', '~0.9B bbl/yr net imports');
+                } else if (spec.kind === 'tariff_shock') {
+                    var duty = (base * (v / 100.0)).toFixed(2);
+                    var landed = (base * (1 + v / 100.0)).toFixed(2);
+                    shockCur.textContent = v + '% Tariff Rate';
+                    shockOut.innerHTML =
+                        tile('Verified Trade Flow', '$' + base.toFixed(2) + 'B', spec.base_label || 'Annual bilateral flow') +
+                        tile('Estimated Annual Duty', '$' + duty + 'B', 'Direct static tariff burden') +
+                        tile('Landed Goods Value', '$' + landed + 'B', 'Before demand substitution');
+                } else if (spec.kind === 'rate_shock') {
+                    var newR = Math.max(0, base + v / 100.0);
+                    var s2 = v >= 0 ? '+' : '';
+                    shockCur.textContent = s2 + v + ' bps -> ' + newR.toFixed(2) + '%';
+                    shockOut.innerHTML =
+                        tile('Verified Baseline', base.toFixed(2) + '%', spec.base_label || 'BIS policy rate') +
+                        tile('Simulated Rate', newR.toFixed(2) + '%', s2 + (v / 100.0).toFixed(2) + ' percentage pts') +
+                        tile('Per $100B Debt Rollover', (v >= 0 ? '+$' : '-$') + Math.abs(v / 100.0).toFixed(2) + 'B/yr', 'Annual interest cost delta');
+                }
+            }
+            shockSlider.addEventListener('input', renderShock);
+            renderShock();
+        } catch (err) {}
+    }
+
+    // 3. Ask Meridian Analyst
+    var out = document.getElementById('aiAnalystOutput');
+    var form = document.getElementById('askAnalystForm');
+    var input = document.getElementById('askAnalystInput');
+    var submitBtn = document.getElementById('askAnalystSubmit');
 
     function renderAnswer(data) {
         var lines = String(data.answer || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);

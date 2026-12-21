@@ -15,6 +15,7 @@ from connectors.bis import fetch_bis_policy_rates
 from connectors.commodities import fetch_commodity_prices, fetch_fx_series
 from connectors.comtrade import fetch_bilateral_trade
 from connectors.imf import fetch_imf_indicator
+from connectors.portwatch import fetch_chokepoint_transits
 from connectors.sanctions import fetch_sanctions_snapshot
 from connectors.worldbank import fetch_worldbank_indicator
 from db import get_db_connection, init_db, utc_now_iso
@@ -151,6 +152,22 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
         return {"facts_written": 0, "charts_written": 0}
 
     target_countries = countries[:3] if countries else ["USA", "IND", "CHN"]
+
+    # Live IMF PortWatch maritime chokepoint transits when a strategic strait/canal is named
+    chokepoints = visuals.detect_chokepoints(title, summary_blob)
+    for cp in chokepoints[:1]:
+        pw = fetch_chokepoint_transits(cp, days=60, db_path=db_path)
+        facts.extend(pw["facts"])
+        _add_chart({
+            "chart_key": f"portwatch_{cp}",
+            "title": f"{pw['chokepoint']} — Daily Vessel & Tanker Transits",
+            "subtitle": "Live daily ship transit counts (IMF PortWatch Chokepoints)",
+            "chart_type": "line",
+            "unit": "ships/day",
+            "series": pw["series"],
+            "dataset_name": pw["dataset_name"],
+            "source_url": pw["source_url"],
+        })
 
     # Fetch datasets in EXACT priority order of the story's detected topics
     for topic in topics[:2]:
