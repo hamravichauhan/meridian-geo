@@ -128,6 +128,15 @@ class MeridianWorker:
         except Exception:
             pass
 
+        # Optional Phase 5 HF Dataset backup hook (no-ops when unset or testing)
+        try:
+            import os as _os
+            import hf_sync
+            if _os.getenv("MERIDIAN_TESTING", "").strip() != "1":
+                hf_sync.backup_db_to_hf(db_path=self.db_path)
+        except Exception:
+            pass
+
         with self._lock:
             self._cycles_completed += 1
             self._last_cycle_at = utc_now_iso()

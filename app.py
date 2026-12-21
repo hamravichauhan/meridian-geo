@@ -28,6 +28,7 @@ from fastapi.templating import Jinja2Templates
 
 import config as _cfg
 import db
+import hf_sync
 import watcher
 import worker as _worker_mod
 
@@ -64,10 +65,16 @@ _WORKER = _worker_mod.MeridianWorker()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    is_test = os.getenv("MERIDIAN_TESTING", "").strip() == "1"
+    if not is_test:
+        try:
+            hf_sync.restore_db_from_hf(only_if_missing=True)
+        except Exception:
+            pass
     db.init_db()
     disable_worker = (
         os.getenv("MERIDIAN_DISABLE_WORKER", "").strip() == "1"
-        or os.getenv("MERIDIAN_TESTING", "").strip() == "1"
+        or is_test
     )
     if not disable_worker:
         _WORKER.start(run_loop=True)
