@@ -16,7 +16,7 @@
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                 <span class="tag">{{ dossier.pillar }}</span>
                 <span class="tag">{{ dossier.region }}</span>
-                {% for c in dossier.countries %}<span class="tag">{{ c }}</span>{% endfor %}
+                {% for c in dossier.countries %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
                 <span class="mono muted" style="font-size:12px;">EVENT: {{ dossier.event_date }}</span>
             </div>
             <span class="tag {% if dossier.verification_status == 'verified' %}verified{% else %}stripped{% endif %}">

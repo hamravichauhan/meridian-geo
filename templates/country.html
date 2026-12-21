@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}{{ hub.name }} ({{ hub.iso3 }}) Geopolitical Exposure — Meridian{% endblock %}
+{% block extra_head %}
+<script src="/static/echarts.common.min.js" defer></script>
+<script src="/static/charts.js" defer></script>
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:14px;">
+    <a href="/countries" class="mono muted" style="font-size:12px; text-decoration:underline;">&larr; All Country Hubs</a>
+</div>
+
+<section style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+        <span class="tag">{{ hub.iso3 }}</span>
+        <span class="tag">{{ hub.region.replace('_', ' ') }}</span>
+        {% if hub.currency %}<span class="tag">{{ hub.currency }}</span>{% endif %}
+        <span class="mono muted" style="font-size:12px;">{{ hub.brief_count }} ACTIVE BRIEF{% if hub.brief_count != 1 %}S{% endif %}</span>
+    </div>
+    <h1 style="font-size:var(--text-2xl); margin:0 0 12px;">{{ hub.name }} — Geopolitical &amp; Macro Exposure</h1>
+
+    {% if hub.top_partners %}
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span class="mono muted" style="font-size:11.5px;">ACTIVE BILATERAL LINKS:</span>
+        {% for p in hub.top_partners %}
+        <a href="/country/{{ p.iso3 }}" class="chip" style="min-height:32px; padding:4px 10px;">{{ p.name }} ({{ p.shared_briefs }})</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+
+{% if hub.charts %}
+<section class="split-grid" style="margin-bottom:28px;" aria-label="Country macro charts">
+    {% for ch in hub.charts %}
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px;">
+            <h2 style="font-size:16px; margin:0;">{{ ch.title }}</h2>
+            <span class="mono muted" style="font-size:11px;">{{ ch.dataset_name }}</span>
+        </div>
+        <div class="chart-stage js-meridian-chart" style="height:260px;" data-chart-spec="{{ ch.spec_json }}"></div>
+        <div class="chart-toolbar">
+            <a href="/api/v1/charts/{{ ch.id }}.csv" class="btn sm">Download CSV</a>
+            <button type="button" class="btn sm js-copy-embed" data-embed-path="/embed/chart/{{ ch.id }}">Copy Embed</button>
+        </div>
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+
+{% if hub.facts %}
+<section style="margin-bottom:28px;" aria-label="Official country baselines">
+    <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Official Macro &amp; Exposure Baselines</h2>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Metric</th>
+                    <th>Value</th>
+                    <th>Period</th>
+                    <th>Dataset</th>
+                    <th>Source</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in hub.facts %}
+                <tr>
+                    <td data-label="Metric">{{ f.metric_name }}</td>
+                    <td data-label="Value" class="mono" style="font-weight:600;">{{ f.metric_value }}</td>
+                    <td data-label="Period" class="mono">{{ f.period }}</td>
+                    <td data-label="Dataset" class="mono muted">{{ f.dataset_name }}</td>
+                    <td data-label="Source">
+                        {% if f.safe_source_url %}
+                        <a href="{{ f.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="mono accent-text" style="text-decoration:underline;">Verify &nearr;</a>
+                        {% else %}<span class="mono muted">Official API</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<section aria-label="Active briefs for {{ hub.name }}">
+    <h2 style="font-size:var(--text-xl); margin-bottom:14px;">Active Intelligence Briefs ({{ hub.dossiers | length }})</h2>
+    <div class="brief-grid">
+        {% for d in hub.dossiers %}
+        <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                    <span class="mono muted" style="font-size:11px;">{{ d.pillar | upper }} · {{ d.event_date }}</span>
+                    <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                        {% if d.impact_score %}<span class="tag {% if d.impact_tier == 'HIGH' %}verified{% endif %}">IMPACT {{ d.impact_score }}</span>{% endif %}
+                        {% for c in d.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
+                    </div>
+                </div>
+                <h3 style="font-size:17px; margin-bottom:6px;">
+                    <a href="/brief/{{ d.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ d.title }}</a>
+                </h3>
+                {% if d.bullets %}<p class="muted" style="font-size:14.5px; margin:0;">{{ d.bullets[0] }}</p>{% endif %}
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px dashed var(--line);">
+                <span class="mono muted" style="font-size:11.5px;">{{ d.source_count }} sources · {{ d.fact_count }} facts · {{ d.chart_count }} charts</span>
+                <a href="/brief/{{ d.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Open brief &rarr;</a>
+            </div>
+        </article>
+        {% else %}
+        <div class="card muted">No active briefs indexed for {{ hub.name }} yet.</div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

@@ -44,6 +44,7 @@ from fastapi.templating import Jinja2Templates
 import config as _cfg
 import db
 import hf_sync
+import hubs
 import watcher
 import worker as _worker_mod
 
@@ -522,6 +523,56 @@ def watcher_subscribe_form(
     )
 
 
+@app.get("/countries", response_class=HTMLResponse)
+def countries_index_page(request: Request, region: str = Query(default="")):
+    active_region = region.strip().upper()
+    all_regions = sorted({str(m.get("region", "GLOBAL")) for m in _cfg.COUNTRY_REGISTRY.values()})
+    if active_region and active_region not in all_regions:
+        active_region = ""
+    countries = hubs.get_country_index(region_filter=active_region)
+    return templates.TemplateResponse(
+        request,
+        "countries.html",
+        {
+            "active_nav": "countries",
+            "active_region": active_region,
+            "regions": all_regions,
+            "countries": countries,
+            "stats": _global_stats(),
+        },
+    )
+
+
+@app.get("/country/{iso3}", response_class=HTMLResponse)
+def country_detail_page(request: Request, iso3: str):
+    hub = hubs.get_country_hub(iso3)
+    if not hub:
+        raise HTTPException(status_code=404, detail="Country not found in Meridian registry.")
+    return templates.TemplateResponse(
+        request,
+        "country.html",
+        {
+            "active_nav": "countries",
+            "hub": hub,
+            "stats": _global_stats(),
+        },
+    )
+
+
+@app.get("/arcs", response_class=HTMLResponse)
+def story_arcs_page(request: Request):
+    arcs = hubs.get_story_arcs(min_chapters=2, limit=25)
+    return templates.TemplateResponse(
+        request,
+        "arcs.html",
+        {
+            "active_nav": "arcs",
+            "arcs": arcs,
+            "stats": _global_stats(),
+        },
+    )
+
+
 @app.get("/methodology", response_class=HTMLResponse)
 def methodology_page(request: Request):
     return templates.TemplateResponse(
@@ -548,6 +599,24 @@ def health_endpoint():
 @app.get("/api/v1/dossiers")
 def api_list_dossiers(pillar: str = Query(default=""), q: str = Query(default=""), limit: int = Query(default=20, ge=1, le=100)):
     return {"dossiers": _load_dossiers_list(pillar=pillar, q=q, limit=limit)}
+
+
+@app.get("/api/v1/countries")
+def api_list_countries(region: str = Query(default="")):
+    return {"countries": hubs.get_country_index(region_filter=region.strip().upper())}
+
+
+@app.get("/api/v1/countries/{iso3}")
+def api_country_hub(iso3: str):
+    hub = hubs.get_country_hub(iso3)
+    if not hub:
+        raise HTTPException(status_code=404, detail="Country not found.")
+    return hub
+
+
+@app.get("/api/v1/arcs")
+def api_story_arcs(min_chapters: int = Query(default=2, ge=1, le=10), limit: int = Query(default=20, ge=1, le=50)):
+    return {"arcs": hubs.get_story_arcs(min_chapters=min_chapters, limit=limit)}
 
 
 @app.get("/rss.xml")

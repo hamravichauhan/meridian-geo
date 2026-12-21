@@ -39,7 +39,7 @@
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                     {% if lead.impact_score %}<span class="tag {% if lead.impact_tier == 'HIGH' %}verified{% else %}developing{% endif %}">IMPACT {{ lead.impact_score }}/100</span>{% endif %}
                     <span class="tag {% if lead.verification_status == 'verified' %}verified{% else %}stripped{% endif %}">{{ lead.verification_status }}</span>
-                    {% for c in lead.countries[:3] %}<span class="tag">{{ c }}</span>{% endfor %}
+                    {% for c in lead.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
                 </div>
             </div>
             <h2 style="font-size:var(--text-xl); margin-bottom:10px;">
@@ -90,7 +90,7 @@
                         <span class="mono muted" style="font-size:11px;">{{ d.pillar | upper }} · {{ d.event_date }}</span>
                         <div style="display:flex; gap:4px; flex-wrap:wrap;">
                             {% if d.impact_score %}<span class="tag {% if d.impact_tier == 'HIGH' %}verified{% endif %}">IMPACT {{ d.impact_score }}</span>{% endif %}
-                            {% for c in d.countries[:3] %}<span class="tag">{{ c }}</span>{% endfor %}
+                            {% for c in d.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
                         </div>
                     </div>
                     <h3 style="font-size:17px; margin-bottom:8px;">

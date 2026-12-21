@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Developing Story Arcs — Meridian{% endblock %}
+
+{% block content %}
+<section style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
+    <div class="mono muted" style="font-size:12px; letter-spacing:0.05em;">EVOLVING MULTI-CHAPTER GEOPOLITICAL SAGAS</div>
+    <h1 style="font-size:var(--text-2xl); margin:8px 0 10px;">Developing Story Arcs</h1>
+    <p class="muted" style="margin:0; max-width:680px;">
+        Related bilateral and regional intelligence briefs automatically stitched into chronological arcs so you can track how tariff regimes, sanctions packages, and flashpoints evolve over time.
+    </p>
+</section>
+
+{% if arcs %}
+<div style="display:flex; flex-direction:column; gap:18px;">
+    {% for arc in arcs %}
+    <article class="lead-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <span class="tag {% if arc.max_impact_score >= 60 %}verified{% else %}developing{% endif %}">PEAK IMPACT {{ arc.max_impact_score }}/100</span>
+                <span class="tag">{{ arc.pillar_short }}</span>
+                {% for c in arc.countries %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
+            </div>
+            <span class="mono muted" style="font-size:12px;">{{ arc.chapter_count }} chapters · {{ arc.total_sources }} sources · {{ arc.start_date }} &rarr; {{ arc.end_date }}</span>
+        </div>
+        <h2 style="font-size:var(--text-xl); margin-bottom:14px;">{{ arc.title }}</h2>
+
+        <div style="display:flex; flex-direction:column; gap:12px;">
+            {% for ch in arc.chapters %}
+            <div style="border-left:2px solid {% if loop.first %}var(--accent){% else %}var(--line){% endif %}; padding-left:14px;">
+                <div class="mono muted" style="font-size:11.5px; margin-bottom:2px;">
+                    {{ ch.event_date }} · IMPACT {{ ch.impact_score }} · {{ ch.source_count }} source{% if ch.source_count != 1 %}s{% endif %}
+                </div>
+                <div style="font-size:15.5px; font-weight:600;">
+                    <a href="/brief/{{ ch.slug }}" style="text-decoration:underline; text-underline-offset:2px;">{{ ch.title }}</a>
+                </div>
+                {% if ch.summary %}<p class="muted" style="font-size:14px; margin:4px 0 0;">{{ ch.summary }}</p>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card muted">Multi-chapter Story Arcs will populate automatically as related bilateral briefs accumulate.</div>
+{% endif %}
+{% endblock %}

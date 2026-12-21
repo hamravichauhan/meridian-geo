@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Country Exposure Hubs — Meridian{% endblock %}
+
+{% block content %}
+<section style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
+    <div class="mono muted" style="font-size:12px; letter-spacing:0.05em;">SOVEREIGN EXPOSURE DIRECTORY · OFFICIAL MACRO &amp; BRIEF INDEX</div>
+    <h1 style="font-size:var(--text-2xl); margin:8px 0 10px;">Country Geopolitical Exposure Hubs</h1>
+    <p class="muted" style="margin:0 0 14px; max-width:680px;">
+        Inspect active geopolitical briefs, official World Bank / IMF / BIS / Comtrade macro baselines, and bilateral flashpoint exposure by country or bloc.
+    </p>
+    <div class="chip-strip" role="navigation" aria-label="Filter countries by region">
+        <a href="/countries" class="chip {% if not active_region %}active{% endif %}">All Regions</a>
+        {% for reg in regions %}
+        <a href="/countries?region={{ reg }}" class="chip {% if active_region == reg %}active{% endif %}">{{ reg.replace('_', ' ') }}</a>
+        {% endfor %}
+    </div>
+</section>
+
+{% if countries %}
+<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:14px;">
+    {% for c in countries %}
+    <a href="/country/{{ c.iso3 }}" class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+        <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                <strong style="font-size:17px;">{{ c.name }}</strong>
+                <span class="tag">{{ c.iso3 }}</span>
+            </div>
+            <div class="mono muted" style="font-size:11.5px;">
+                {{ c.region.replace('_', ' ') }} · {{ c.currency or 'FX' }} · TOP: {{ c.top_pillar | upper }}
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px dashed var(--line); font-size:12px;" class="mono">
+            <span><strong>{{ c.brief_count }}</strong> brief{% if c.brief_count != 1 %}s{% endif %}</span>
+            <span class="{% if c.max_impact_score >= 60 %}accent-text{% else %}muted{% endif %}">MAX IMPACT {{ c.max_impact_score }}</span>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card muted">No countries indexed yet for this region filter.</div>
+{% endif %}
+{% endblock %}
