@@ -12,6 +12,7 @@ Guardrails enforced:
 """
 
 import csv
+import inspect
 import io
 import json
 import os
@@ -20,6 +21,19 @@ import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from typing import Any, Deque, Dict, List, Optional
+
+# Must be set before importing gradio/spaces on Hugging Face Spaces
+os.environ.setdefault("GRADIO_SSR_MODE", "false")
+
+try:
+    import spaces  # type: ignore[import-not-found]
+except ImportError:
+    class _LocalSpacesShim:
+        @staticmethod
+        def GPU(fn=None, **_kwargs):
+            return fn if fn is not None else (lambda f: f)
+
+    spaces = _LocalSpacesShim()
 
 from fastapi import FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
@@ -542,38 +556,30 @@ async def api_watcher_subscribe(request: Request):
 
 
 # ---------------------------------------------------------------------------
-# Hugging Face Free Gradio Space Entrypoint (`python app.py` on port 7860)
-# Keeps `/` serving templates/index.html while optionally mounting a lightweight
-# status console at `/gradio` when running inside an HF Gradio Space.
+# Hugging Face Free Gradio / ZeroGPU Space Entrypoint (`python app.py` on 7860)
+# Top-level `@spaces.GPU` ensures ZeroGPU detects the handler during startup,
+# while `/` continues serving the full ExtrovertNerd Meridian HTML portal.
 # ---------------------------------------------------------------------------
-if os.getenv("MERIDIAN_TESTING", "").strip() != "1" and (
-    os.getenv("SPACE_ID") or os.getenv("ENABLE_GRADIO_UI", "false").lower() == "true"
-):
+def _meridian_status_text() -> str:
+    st = _global_stats()
+    wk = _WORKER.health_snapshot()
+    return (
+        f"Meridian Geopolitical Intelligence\n"
+        f"Briefs: {st['dossiers']} | Articles: {st['articles']} | "
+        f"Official Facts: {st['facts']} | Watched URLs: {st['watched_urls']}\n"
+        f"Worker running: {wk['worker_running']} | Cycles: {wk['cycles_completed']} | "
+        f"LLM: {wk['llm'].get('status')}"
+    )
+
+
+@spaces.GPU
+def _meridian_gpu_status() -> str:
+    return _meridian_status_text()
+
+
+if os.getenv("MERIDIAN_TESTING", "").strip() != "1":
     try:
-        import inspect
         import gradio as gr  # type: ignore[import-not-found]
-
-        try:
-            import spaces  # type: ignore[import-not-found]
-            _gpu_decorator = spaces.GPU
-        except Exception:
-            def _gpu_decorator(fn):
-                return fn
-
-        def _meridian_status_text() -> str:
-            st = _global_stats()
-            wk = _WORKER.health_snapshot()
-            return (
-                f"Meridian Geopolitical Intelligence\n"
-                f"Briefs: {st['dossiers']} | Articles: {st['articles']} | "
-                f"Official Facts: {st['facts']} | Watched URLs: {st['watched_urls']}\n"
-                f"Worker running: {wk['worker_running']} | Cycles: {wk['cycles_completed']} | "
-                f"LLM: {wk['llm'].get('status')}"
-            )
-
-        @_gpu_decorator
-        def _meridian_gpu_status() -> str:
-            return _meridian_status_text()
 
         with gr.Blocks(title="Meridian Telemetry Console") as _gradio_console:
             gr.Markdown("## Meridian — Geopolitical Intelligence Engine")
@@ -585,8 +591,10 @@ if os.getenv("MERIDIAN_TESTING", "").strip() != "1" and (
         if "ssr_mode" in inspect.signature(gr.mount_gradio_app).parameters:
             _mount_kwargs["ssr_mode"] = False
         app = gr.mount_gradio_app(app, _gradio_console, **_mount_kwargs)
-    except Exception:
+    except ImportError:
         pass
+    except Exception as _gr_err:
+        print(f"[MERIDIAN BOOT] Gradio mount notice: {_gr_err}", flush=True)
 
 
 if __name__ == "__main__":
