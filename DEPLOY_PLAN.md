@@ -1,8 +1,9 @@
 # Meridian — Free Hugging Face 16 GB CPU Space Deployment Plan (\$0/month)
 
 ## 1. Architecture & Resource Budget
-- **Host:** Hugging Face Spaces — **Docker SDK**, **CPU Basic (Free: 2 vCPUs, 16 GB RAM, \$0/mo)**.
-- **Port:** `7860` (standard HF Spaces port), single Uvicorn worker (`--workers 1`) so SQLite WAL writes and the background `MeridianWorker` stay serialized cleanly.
+- **Host:** Hugging Face Spaces — **Gradio SDK (Blank template, Free)** on **CPU Basic (Free: 2 vCPUs, 16 GB RAM, \$0/mo)**. *(Docker SDK is now Paid on HF, so Meridian boots via `python app.py` on port `7860` serving the full FastAPI/Jinja2 portal at `/` and mounting a lightweight telemetry console at `/gradio`.)*
+- **Port:** `7860` (standard HF Spaces port), single Uvicorn worker so SQLite WAL writes and the background `MeridianWorker` stay serialized cleanly.
+- **HF Space Iframe Support:** When `SPACE_ID` is present, `app.py` automatically sets `frame-ancestors 'self' https://huggingface.co https://*.hf.space` so the Space preview iframe renders cleanly.
 - **Startup Guarantee (Guardrail #1):** FastAPI boots immediately in deterministic fallback mode and serves `GET /health` (`200 OK`) within ~2 seconds. RSS harvesting, official API fetching, and optional `Qwen2.5-3B-Instruct-Q4_K_M` GGUF download/loading run strictly asynchronously in background threads so HF Space startup never times out.
 - **Peak Memory Footprint:** ~3.2 GB RAM with `Qwen2.5-3B-Instruct-Q4_K_M` enabled (~350 MB in deterministic-only mode), leaving >12 GB headroom.
 
@@ -23,10 +24,14 @@ Because `watch_subscriptions.destination` stores private subscriber alert destin
 3. Visibility: **Private** (Mandatory!)
 4. Create a write-scoped Access Token at https://huggingface.co/settings/tokens (`Write` permission on the dataset repo).
 
-### Step 2: Create the Free Docker Space
+### Step 2: Create the Free Gradio Space (`Ravi486chauhan/Extrvertnerd-GEO`)
 1. Go to https://huggingface.co/new-space
-2. Choose **Space SDK: Docker** (Blank template), **Hardware: CPU basic (2 vCPU · 16 GB · Free)**.
-3. Link or push this GitHub repo (`https://github.com/hamravichauhan/GEOPOLICTIC.git`) to the Space.
+2. Choose **Space SDK: Gradio** → **Blank** template, **Space hardware: CPU Basic (Free tier)**, **Storage Bucket: Off** (we use the private HF Dataset backup).
+3. Push this repository directly to your new Space:
+   ```bash
+   git remote add hf https://huggingface.co/spaces/Ravi486chauhan/Extrvertnerd-GEO
+   git push hf main
+   ```
 
 ### Step 3: Configure Space Secrets & Variables
 In your Space's **Settings → Variables and secrets**, add:

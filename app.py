@@ -98,7 +98,13 @@ templates = Jinja2Templates(directory=templates_dir)
 async def security_headers_middleware(request: Request, call_next):
     response = await call_next(request)
     is_embed = request.url.path.startswith("/embed/")
-    frame_anc = "*" if is_embed else "'none'"
+    in_hf_space = bool((os.getenv("SPACE_ID") or "").strip())
+    if is_embed:
+        frame_anc = "*"
+    elif in_hf_space:
+        frame_anc = "'self' https://huggingface.co https://*.hf.space"
+    else:
+        frame_anc = "'none'"
     csp = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline'; "
@@ -111,7 +117,7 @@ async def security_headers_middleware(request: Request, call_next):
     response.headers["Content-Security-Policy"] = csp
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    if not is_embed:
+    if not is_embed and not in_hf_space:
         response.headers["X-Frame-Options"] = "DENY"
     return response
 
@@ -533,3 +539,49 @@ async def api_watcher_subscribe(request: Request):
         return JSONResponse(res, status_code=201)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Hugging Face Free Gradio Space Entrypoint (`python app.py` on port 7860)
+# Keeps `/` serving templates/index.html while optionally mounting a lightweight
+# status console at `/gradio` when running inside an HF Gradio Space.
+# ---------------------------------------------------------------------------
+if os.getenv("MERIDIAN_TESTING", "").strip() != "1" and (
+    os.getenv("SPACE_ID") or os.getenv("ENABLE_GRADIO_UI", "false").lower() == "true"
+):
+    try:
+        import inspect
+        import gradio as gr  # type: ignore[import-not-found]
+
+        def _meridian_status_text() -> str:
+            st = _global_stats()
+            wk = _WORKER.health_snapshot()
+            return (
+                f"Meridian Geopolitical Intelligence\n"
+                f"Briefs: {st['dossiers']} | Articles: {st['articles']} | "
+                f"Official Facts: {st['facts']} | Watched URLs: {st['watched_urls']}\n"
+                f"Worker running: {wk['worker_running']} | Cycles: {wk['cycles_completed']} | "
+                f"LLM: {wk['llm'].get('status')}"
+            )
+
+        with gr.Blocks(title="Meridian Telemetry Console") as _gradio_console:
+            gr.Markdown("## Meridian — Geopolitical Intelligence Engine")
+            gr.Markdown("Main editorial portal is served at `/` and REST API at `/api/v1/*`.")
+            _box = gr.Textbox(label="Engine Status", value=_meridian_status_text, lines=4)
+            gr.Button("Refresh").click(fn=_meridian_status_text, outputs=_box)
+
+        _mount_kwargs: Dict[str, Any] = {"path": "/gradio"}
+        if "ssr_mode" in inspect.signature(gr.mount_gradio_app).parameters:
+            _mount_kwargs["ssr_mode"] = False
+        app = gr.mount_gradio_app(app, _gradio_console, **_mount_kwargs)
+    except Exception:
+        pass
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.getenv("GRADIO_SERVER_PORT") or os.getenv("PORT") or "7860")
+    print(f"[MERIDIAN BOOT] Starting Uvicorn on 0.0.0.0:{port}", flush=True)
+    uvicorn.run(app, host="0.0.0.0", port=port, reload=False)
+
