@@ -561,7 +561,10 @@ async def api_watcher_subscribe(request: Request):
 # while `/` continues serving the full ExtrovertNerd Meridian HTML portal.
 # ---------------------------------------------------------------------------
 def _meridian_status_text() -> str:
-    st = _global_stats()
+    try:
+        st = _global_stats()
+    except Exception:
+        st = {"dossiers": 0, "articles": 0, "facts": 0, "watched_urls": 0}
     wk = _WORKER.health_snapshot()
     return (
         f"Meridian Geopolitical Intelligence\n"
@@ -584,7 +587,11 @@ if os.getenv("MERIDIAN_TESTING", "").strip() != "1":
         with gr.Blocks(title="Meridian Telemetry Console") as _gradio_console:
             gr.Markdown("## Meridian — Geopolitical Intelligence Engine")
             gr.Markdown("Main editorial portal is served at `/` and REST API at `/api/v1/*`.")
-            _box = gr.Textbox(label="Engine Status", value=_meridian_status_text, lines=4)
+            _box = gr.Textbox(
+                label="Engine Status",
+                value="Meridian Online — click Refresh for live vault & worker telemetry.",
+                lines=4,
+            )
             gr.Button("Refresh").click(fn=_meridian_gpu_status, outputs=_box)
 
         _mount_kwargs: Dict[str, Any] = {"path": "/gradio"}
