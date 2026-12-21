@@ -320,8 +320,16 @@ def cluster_articles_into_dossiers(
             if len(cl) < min_cluster_size:
                 continue
             members = [unlinked[i] for i in cl]
-            # Pick representative headline: Tier-1 official first, then earliest/longest clean title
-            rep = sorted(members, key=lambda m: (int(m["source_tier"]), -len(str(m["title"]))))[0]
+            # Pick crisp, readable representative headline (prefer 45-115 char clean titles over bloated bureaucratic ones)
+            def _headline_rank(m: Dict[str, Any]) -> Tuple[int, int, int]:
+                t = str(m.get("title") or "").strip()
+                t_len = len(t)
+                bureaucratic = 1 if (t_len > 125 or ":" in t[:24] and t_len > 95) else 0
+                ideal_dist = abs(t_len - 82)
+                # Prefer clean non-bureaucratic headline first, then Tier-1 official, then closest to ~82 chars
+                return (bureaucratic, int(m["source_tier"]) if bureaucratic == 0 else 2, ideal_dist)
+
+            rep = sorted(members, key=_headline_rank)[0]
             pillar_counts = Counter(str(m["pillar"]) for m in members)
             pillar = pillar_counts.most_common(1)[0][0]
             region_counts = Counter(str(m["region"]) for m in members if str(m["region"]) != "GLOBAL")

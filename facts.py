@@ -91,6 +91,66 @@ def _build_country_comparison_bar(series_list: List[Dict[str, Any]], metric_labe
     return [{"name": metric_label, "points": pts}]
 
 
+def _compute_chart_insight(series: List[Dict[str, Any]], unit: str, fallback: str) -> str:
+    """
+    FT/Economist-style deterministic 'So What?' takeaway caption computed strictly from
+    the chart's own verified start/end values (zero hallucination).
+    """
+    if not series:
+        return fallback
+    u_sfx = "%" if unit in ("%", "% of GDP") else (f" {unit}" if unit and "Index" not in unit else "")
+    is_idx = "Index" in str(unit or "")
+
+    # Horizontal comparison bar (single series with country categories)
+    if len(series) == 1:
+        pts = series[0].get("points") or []
+        if len(pts) >= 2:
+            # Check if x labels are non-date categories (country comparison)
+            if not str(pts[0].get("x", ""))[:4].isdigit():
+                ranked = sorted(pts, key=lambda p: float(p.get("y", 0)), reverse=True)
+                hi, lo = ranked[0], ranked[-1]
+                return f"Latest comparison: {hi['x']} leads at {hi['y']}{u_sfx} vs. {lo['x']} at {lo['y']}{u_sfx}."
+            first, last = pts[0], pts[-1]
+            try:
+                y0, y1 = float(first["y"]), float(last["y"])
+                delta = y1 - y0
+                sign = "+" if delta >= 0 else ""
+                if is_idx:
+                    return f"{series[0]['name']} moved {sign}{delta:.1f}% since {first['x']} (index {y1:.1f} as of {last['x']})."
+                pct = f" ({sign}{(delta / abs(y0)) * 100:.1f}%)" if abs(y0) > 1e-6 else ""
+                return f"{series[0]['name']} moved from {y0:g}{u_sfx} ({first['x']}) to {y1:g}{u_sfx} ({last['x']}){pct}."
+            except Exception:
+                return fallback
+        return fallback
+
+    # Multi-series time trend: highlight leader vs laggard + biggest mover
+    latest_vals = []
+    for s in series:
+        pts = s.get("points") or []
+        if len(pts) >= 2:
+            try:
+                y0, y1 = float(pts[0]["y"]), float(pts[-1]["y"])
+                latest_vals.append((str(s.get("name", "")), y0, y1, str(pts[0]["x"]), str(pts[-1]["x"])))
+            except Exception:
+                continue
+    if len(latest_vals) >= 2:
+        ranked = sorted(latest_vals, key=lambda t: t[2], reverse=True)
+        hi, lo = ranked[0], ranked[-1]
+        if is_idx:
+            d_hi = hi[2] - 100.0
+            d_lo = lo[2] - 100.0
+            s_hi = "+" if d_hi >= 0 else ""
+            s_lo = "+" if d_lo >= 0 else ""
+            return f"Indexed since {hi[3]} (=100): {hi[0]} is at {hi[2]:.1f} ({s_hi}{d_hi:.1f}%) vs. {lo[0]} at {lo[2]:.1f} ({s_lo}{d_lo:.1f}%)."
+        delta_hi = hi[2] - hi[1]
+        s_hi = "+" if delta_hi >= 0 else ""
+        return (
+            f"Latest spread ({hi[4]}): {hi[0]} at {hi[2]:g}{u_sfx} ({s_hi}{delta_hi:.1f} since {hi[3]}) "
+            f"vs. {lo[0]} at {lo[2]:g}{u_sfx}."
+        )
+    return fallback
+
+
 def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Dict[str, int]:
     """
     Story-adaptive enrichment: detects exact topic of the brief's headline/sources,
@@ -137,10 +197,13 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
         ck = ch["chart_key"]
         if ck not in added_keys:
             added_keys.add(ck)
+            ch["subtitle"] = _compute_chart_insight(
+                ch["series"], str(ch.get("unit") or ""), str(ch.get("subtitle") or "")
+            )
             charts.append(ch)
 
-    # Pure diplomatic story with <2 countries -> no forced irrelevant chart!
-    if topics == ["pure_diplomacy"] and len(countries) < 2:
+    # Pure diplomatic / administrative story -> no forced irrelevant chart!
+    if topics == ["pure_diplomacy"] and not visuals.detect_chokepoints(title, summary_blob):
         now_iso = utc_now_iso()
         conn = get_db_connection(db_path)
         try:
@@ -246,16 +309,18 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
                 })
             wb_tr = fetch_worldbank_indicator(target_countries, "NE.TRD.GNFS.ZS", db_path=db_path)
             facts.extend(wb_tr["facts"])
-            _add_chart({
-                "chart_key": "trade_pct_gdp",
-                "title": "Trade Openness (% of GDP)",
-                "subtitle": "Goods & services trade exposure relative to GDP",
-                "chart_type": "line",
-                "unit": "%",
-                "series": wb_tr["series"],
-                "dataset_name": wb_tr["dataset_name"],
-                "source_url": wb_tr["source_url"],
-            })
+            # Only plot Trade Openness when comparing >= 2 countries (no lonely 1-line filler!)
+            if len(wb_tr["series"]) >= 2 or len(target_countries) == 1:
+                _add_chart({
+                    "chart_key": "trade_pct_gdp",
+                    "title": "Trade Openness (% of GDP)",
+                    "subtitle": "Goods & services trade exposure relative to GDP",
+                    "chart_type": "line",
+                    "unit": "%",
+                    "series": wb_tr["series"],
+                    "dataset_name": wb_tr["dataset_name"],
+                    "source_url": wb_tr["source_url"],
+                })
 
         elif topic == "rates_inflation":
             bis = fetch_bis_policy_rates(target_countries, db_path=db_path)
@@ -326,19 +391,22 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
                     "dataset_name": wb_mil["dataset_name"],
                     "source_url": wb_mil["source_url"],
                 })
-            _add_chart({
-                "chart_key": "military_exp_trend",
-                "title": "Military Expenditure Trend (% of GDP)",
-                "subtitle": "Multi-year defense spending trajectory",
-                "chart_type": "line",
-                "unit": "%",
-                "series": wb_mil["series"],
-                "dataset_name": wb_mil["dataset_name"],
-                "source_url": wb_mil["source_url"],
-            })
+            # Only show military trend if we actually have >= 2 countries or a single-country defense budget story
+            if len(wb_mil["series"]) >= 2 or len(target_countries) == 1:
+                _add_chart({
+                    "chart_key": "military_exp_trend",
+                    "title": "Military Expenditure Trend (% of GDP)",
+                    "subtitle": "Multi-year defense spending trajectory",
+                    "chart_type": "line",
+                    "unit": "%",
+                    "series": wb_mil["series"],
+                    "dataset_name": wb_mil["dataset_name"],
+                    "source_url": wb_mil["source_url"],
+                })
 
-    # Secondary FX context if still under 3 charts and currencies exist
-    if len(charts) < 3 and topics != ["pure_diplomacy"]:
+    # Secondary FX context ONLY for currency/rates/sanctions/trade stories where FX genuinely matters
+    fx_relevant = any(t in ("rates_inflation", "sanctions_debt", "bilateral_trade") for t in topics[:2])
+    if len(charts) < 3 and fx_relevant:
         currencies = _extract_currencies(target_countries)
         if currencies:
             fx = fetch_fx_series(currencies, years=5, base="USD", db_path=db_path)
@@ -354,20 +422,22 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
                 "source_url": fx["source_url"],
             })
 
-    # Secondary IMF GDP Growth context only if still under 2 charts
-    if len(charts) < 2 and len(target_countries) >= 1:
+    # Secondary IMF GDP Growth ONLY for macro/trade/sanctions stories if still under 2 charts (no filler on defense/diplomacy)
+    macro_relevant = any(t in ("bilateral_trade", "rates_inflation", "sanctions_debt") for t in topics[:2])
+    if len(charts) < 2 and macro_relevant and len(target_countries) >= 2:
         imf_gdp = fetch_imf_indicator(target_countries, "NGDP_RPCH", db_path=db_path)
         facts.extend(imf_gdp["facts"])
-        _add_chart({
-            "chart_key": "imf_gdp_growth",
-            "title": "Real GDP Growth Trajectory (%)",
-            "subtitle": "IMF World Economic Outlook",
-            "chart_type": "line",
-            "unit": "%",
-            "series": imf_gdp["series"],
-            "dataset_name": imf_gdp["dataset_name"],
-            "source_url": imf_gdp["source_url"],
-        })
+        if len(imf_gdp["series"]) >= 2:
+            _add_chart({
+                "chart_key": "imf_gdp_growth",
+                "title": "Real GDP Growth Trajectory (%)",
+                "subtitle": "IMF World Economic Outlook",
+                "chart_type": "line",
+                "unit": "%",
+                "series": imf_gdp["series"],
+                "dataset_name": imf_gdp["dataset_name"],
+                "source_url": imf_gdp["source_url"],
+            })
 
     # Deduplicate facts by (metric_name, period)
     deduped_facts: List[Dict[str, Any]] = []

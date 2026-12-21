@@ -8,6 +8,7 @@ official API fetches, or Qwen2.5-3B GGUF downloads.
 
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Dict, List, Optional
 
 import clusterer
@@ -110,6 +111,25 @@ class MeridianWorker:
         finally:
             conn.close()
 
+        # Pass 1 (Fast-First Parallel): Enrich facts + charts for top dossiers concurrently
+        # so the homepage lights up with verified charts & simulators within seconds of boot!
+        if not skip_facts and d_rows:
+            def _enrich_one(did_val: int) -> int:
+                try:
+                    f_res = facts.enrich_dossier_facts_and_charts(did_val, db_path=self.db_path)
+                    return 1 if f_res.get("facts_written", 0) > 0 else 0
+                except Exception:
+                    return 0
+
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                futs = [pool.submit(_enrich_one, int(r["id"])) for r in d_rows]
+                for fut in as_completed(futs):
+                    try:
+                        stats["facts_enriched"] += int(fut.result() or 0)
+                    except Exception:
+                        pass
+
+        # Pass 2 (Deep): Synthesize, cross-verify, and run full-text Deep Intelligence Reports
         stats["cross_verified"] = 0
         stats["deep_analyzed"] = 0
         for row in d_rows:
@@ -124,14 +144,9 @@ class MeridianWorker:
                         stats["cross_verified"] += 1
                 except Exception:
                     pass
-            if not skip_facts:
-                f_res = facts.enrich_dossier_facts_and_charts(did, db_path=self.db_path)
-                if f_res.get("facts_written", 0) > 0:
-                    stats["facts_enriched"] += 1
             s_res = synthesizer.synthesize_dossier(did, db_path=self.db_path, runtime=self.runtime)
             if s_res.get("status") == "ok":
                 stats["synthesized"] += 1
-            # Automatically run full-text Deep Intelligence Report for top high-impact dossiers
             if not skip_harvest and imp >= 55 and stats["deep_analyzed"] < 4:
                 try:
                     import deep_analysis
@@ -144,6 +159,13 @@ class MeridianWorker:
                         )
                         if da_res.get("status") == "ok":
                             stats["deep_analyzed"] += 1
+                except Exception:
+                    pass
+            # Optional free Telegram Channel broadcast for Impact >= 75 breaking briefs
+            if not skip_harvest and imp >= 75:
+                try:
+                    import tools
+                    tools.broadcast_breaking_to_telegram(did, db_path=self.db_path)
                 except Exception:
                     pass
 

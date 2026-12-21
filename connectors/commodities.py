@@ -108,11 +108,34 @@ def fetch_fx_series(
             "points": pts,
         })
 
+    # If plotting multiple currencies with wildly different scales (e.g. EUR 0.93 vs INR 92.38),
+    # index every series to Base = 100 at start date so all lines compare cleanly on one Y-axis.
+    indexed = len(series) > 1
+    if indexed:
+        indexed_series: List[Dict[str, Any]] = []
+        for s in series:
+            pts = s.get("points") or []
+            if not pts or not pts[0].get("y"):
+                continue
+            y0 = float(pts[0]["y"])
+            if y0 <= 0:
+                continue
+            indexed_series.append({
+                "name": s["name"],
+                "points": [{"x": p["x"], "y": round((float(p["y"]) / y0) * 100.0, 2)} for p in pts],
+            })
+        if indexed_series:
+            series = indexed_series
+
     return {
         "facts": facts,
         "series": series,
-        "unit": f"per 1 {base}",
-        "title": f"FX Trend ({base} vs {', '.join(targets)})",
+        "unit": "Index (Start = 100)" if indexed else f"per 1 {base}",
+        "title": (
+            f"Currency Move vs {base} — Indexed ({', '.join(targets)})"
+            if indexed
+            else f"FX Trend ({base} vs {', '.join(targets)})"
+        ),
         "dataset_name": "ECB / Frankfurter FX",
         "source_url": "https://www.frankfurter.app/",
     }

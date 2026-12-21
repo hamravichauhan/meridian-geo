@@ -42,7 +42,7 @@ def fetch_worldbank_indicator(
     wb_codes = ";".join(_to_wb_iso(c) for c in iso_list)
     url = (
         f"https://api.worldbank.org/v2/country/{wb_codes}/indicator/{indicator}"
-        f"?format=json&per_page={max(20, len(iso_list) * (years + 4))}"
+        f"?format=json&date=2017:2026&per_page=250"
     )
     payload = fetch_json_cached(
         "worldbank",

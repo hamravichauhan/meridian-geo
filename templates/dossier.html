@@ -1,8 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ dossier.title }} — Meridian Intelligence Brief{% endblock %}
+{% block meta_description %}{{ (deep.bottom_line or dossier.title)[:160] }}{% endblock %}
+{% block og_extra %}
+<meta property="og:image" content="/og/{{ dossier.slug }}.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="/og/{{ dossier.slug }}.svg">
+{% endblock %}
 {% block extra_head %}
 <script src="/static/echarts.common.min.js" defer></script>
 <script src="/static/charts.js" defer></script>
+<script type="application/ld+json">{{ json_ld_str | safe }}</script>
 {% endblock %}
 
 {% block content %}

@@ -19,9 +19,22 @@ def fetch_bilateral_trade(
     """
     Fetches official annual TOTAL merchandise imports & exports between reporter and partner.
     """
-    rep_meta = _cfg.COUNTRY_REGISTRY.get(reporter_iso3.upper())
-    part_meta = _cfg.COUNTRY_REGISTRY.get(partner_iso3.upper())
-    if not rep_meta or not part_meta:
+    rep_iso = reporter_iso3.upper()
+    part_iso = partner_iso3.upper()
+    # UN Comtrade public preview doesn't publish reporterCode=97 (EU aggregate);
+    # use Germany (EU's largest goods trading anchor) when EUR is passed so bilateral charts still resolve.
+    rep_label_suffix = ""
+    part_label_suffix = ""
+    if rep_iso == "EUR":
+        rep_iso = "DEU"
+        rep_label_suffix = " (EU anchor)"
+    if part_iso == "EUR":
+        part_iso = "DEU"
+        part_label_suffix = " (EU anchor)"
+
+    rep_meta = _cfg.COUNTRY_REGISTRY.get(rep_iso)
+    part_meta = _cfg.COUNTRY_REGISTRY.get(part_iso)
+    if not rep_meta or not part_meta or rep_iso == part_iso:
         return {"facts": [], "series": [], "source_url": "", "dataset_name": "UN Comtrade"}
 
     rep_code = str(rep_meta.get("comtrade", ""))
@@ -29,21 +42,35 @@ def fetch_bilateral_trade(
     if not rep_code or not part_code:
         return {"facts": [], "series": [], "source_url": "", "dataset_name": "UN Comtrade"}
 
-    url = (
-        "https://comtradeapi.un.org/public/v1/preview/C/A/HS"
-        f"?reporterCode={rep_code}&partnerCode={part_code}&cmdCode=TOTAL&period={periods}"
-    )
-    payload = fetch_json_cached(
-        "comtrade",
-        url,
-        {"rep": rep_code, "part": part_code, "periods": periods},
-        ttl_hours=72,
-        timeout=14,
-        db_path=db_path,
-    )
-    rows = (payload or {}).get("data", []) if isinstance(payload, dict) else []
-    if not isinstance(rows, list) or not rows:
+    def _query_pair(r_code: str, p_code: str) -> tuple:
+        q_url = (
+            "https://comtradeapi.un.org/public/v1/preview/C/A/HS"
+            f"?reporterCode={r_code}&partnerCode={p_code}&cmdCode=TOTAL&period={periods}"
+        )
+        pl = fetch_json_cached(
+            "comtrade",
+            q_url,
+            {"rep": r_code, "part": p_code, "periods": periods},
+            ttl_hours=72,
+            timeout=14,
+            db_path=db_path,
+        )
+        r_list = (pl or {}).get("data", []) if isinstance(pl, dict) else []
+        return q_url, (r_list if isinstance(r_list, list) else [])
+
+    url, rows = _query_pair(rep_code, part_code)
+    swapped = False
+    if not rows:
+        # Try reverse reporting direction if primary reporter hasn't filed preview rows
+        url, rows = _query_pair(part_code, rep_code)
+        swapped = bool(rows)
+    if not rows:
         return {"facts": [], "series": [], "source_url": url, "dataset_name": "UN Comtrade"}
+
+    if swapped:
+        rep_iso, part_iso = part_iso, rep_iso
+        rep_meta, part_meta = part_meta, rep_meta
+        rep_label_suffix, part_label_suffix = part_label_suffix, rep_label_suffix
 
     exports_by_yr: Dict[str, float] = {}
     imports_by_yr: Dict[str, float] = {}
@@ -69,8 +96,8 @@ def fetch_bilateral_trade(
     if not all_years:
         return {"facts": [], "series": [], "source_url": url, "dataset_name": "UN Comtrade"}
 
-    rep_name = str(rep_meta["name"])
-    part_name = str(part_meta["name"])
+    rep_name = f"{rep_meta['name']}{rep_label_suffix}"
+    part_name = f"{part_meta['name']}{part_label_suffix}"
     latest_yr = all_years[-1]
     latest_exp = exports_by_yr.get(latest_yr, 0.0)
     latest_imp = imports_by_yr.get(latest_yr, 0.0)

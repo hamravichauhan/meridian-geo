@@ -1,0 +1,538 @@
+"""
+Meridian — Flagship Geopolitical Tools:
+  1. Side-by-Side Country Comparison Workbench (`/compare?a=IND&b=USA`)
+  2. Global Flashpoint & Maritime Chokepoint Map Data (`/map`)
+  3. 60-Second Daily World Brief Digest (`/daily`, `/daily.xml`)
+  4. Optional Free Telegram Channel Auto-Broadcaster
+  5. Editorial 1200x630 SVG OpenGraph Share Cards (`/og/{slug}.svg`)
+"""
+
+import html as _html
+import json
+import os
+import textwrap
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import requests
+
+import config as _cfg
+import db
+import deep_analysis
+import facts as _facts
+import visuals
+from connectors.bis import fetch_bis_policy_rates
+from connectors.comtrade import fetch_bilateral_trade
+from connectors.imf import fetch_imf_indicator
+from connectors.portwatch import CHOKEPOINT_MAP, fetch_chokepoint_transits
+from connectors.worldbank import fetch_worldbank_indicator
+
+# Verified (lat, lon) coordinates for all countries in COUNTRY_REGISTRY
+COUNTRY_COORDS: Dict[str, Tuple[float, float]] = {
+    "IND": (21.0, 78.9),
+    "USA": (39.8, -98.5),
+    "CHN": (35.8, 104.2),
+    "EUR": (50.8, 10.4),
+    "RUS": (61.5, 95.0),
+    "JPN": (36.2, 138.2),
+    "KOR": (35.9, 127.8),
+    "TWN": (23.7, 121.0),
+    "AUS": (-25.3, 133.8),
+    "GBR": (54.5, -2.5),
+    "DEU": (51.2, 10.4),
+    "FRA": (46.2, 2.2),
+    "SAU": (23.9, 45.1),
+    "IRN": (32.4, 53.7),
+    "ISR": (31.0, 34.8),
+    "ARE": (23.4, 53.8),
+    "QAT": (25.3, 51.2),
+    "UKR": (48.4, 31.2),
+    "BRA": (-14.2, -51.9),
+    "CAN": (56.1, -106.3),
+    "MEX": (23.6, -102.5),
+    "VNM": (14.1, 108.3),
+    "IDN": (-2.5, 118.0),
+    "SGP": (1.35, 103.8),
+    "PAK": (30.4, 69.3),
+    "BGD": (23.7, 90.4),
+    "TUR": (39.0, 35.2),
+    "ZAF": (-30.6, 22.9),
+    "EGY": (26.8, 30.8),
+    "NOR": (60.5, 8.5),
+}
+
+# Strategic Maritime Chokepoints (lat, lon, portwatch key, description)
+STRATEGIC_CHOKEPOINTS: List[Dict[str, Any]] = [
+    {"key": "hormuz", "name": "Strait of Hormuz", "lat": 26.56, "lon": 56.25, "share": "~20% of global oil & LNG"},
+    {"key": "bab_el_mandeb", "name": "Bab el-Mandeb (Red Sea)", "lat": 12.58, "lon": 43.33, "share": "Europe–Asia container & crude artery"},
+    {"key": "suez", "name": "Suez Canal", "lat": 30.58, "lon": 32.30, "share": "~12% of global seaborne trade"},
+    {"key": "malacca", "name": "Strait of Malacca", "lat": 2.50, "lon": 101.20, "share": "Primary Indo-Pacific energy & goods corridor"},
+    {"key": "panama", "name": "Panama Canal", "lat": 9.08, "lon": -79.68, "share": "Americas–Asia LNG & container link"},
+    {"key": "bosporus", "name": "Bosporus Strait", "lat": 41.12, "lon": 29.07, "share": "Black Sea grain & crude export gateway"},
+    {"key": "taiwan", "name": "Taiwan Strait", "lat": 24.50, "lon": 119.80, "share": "Semiconductor & East Asian freight corridor"},
+]
+
+
+def _project_svg_xy(lat: float, lon: float, width: float = 1000.0, height: float = 500.0) -> Tuple[float, float]:
+    """Equirectangular projection mapping (lat, lon) onto clean SVG canvas coordinates."""
+    x = round(((lon + 180.0) / 360.0) * width, 1)
+    y = round(((90.0 - lat) / 180.0) * height, 1)
+    return x, y
+
+
+# ---------------------------------------------------------------------------
+# 1. Side-by-Side Country Comparison Workbench (`/compare`)
+# ---------------------------------------------------------------------------
+def build_country_comparison(
+    iso_a: str,
+    iso_b: str,
+    *,
+    db_path: str = "",
+    fetch_live: bool = True,
+) -> Dict[str, Any]:
+    """
+    Compares any 2 registered countries side-by-side across official bilateral trade,
+    macro indicators, defense spend, energy imports, central bank policy rates, and
+    shared active Meridian dossiers.
+    """
+    a = str(iso_a or "IND").upper()
+    b = str(iso_b or "USA").upper()
+    if a not in _cfg.COUNTRY_REGISTRY:
+        a = "IND"
+    if b not in _cfg.COUNTRY_REGISTRY or b == a:
+        b = "USA" if a != "USA" else "CHN"
+
+    meta_a = _cfg.COUNTRY_REGISTRY[a]
+    meta_b = _cfg.COUNTRY_REGISTRY[b]
+    name_a = str(meta_a["name"])
+    name_b = str(meta_b["name"])
+
+    res_trade: Dict[str, Any] = {"facts": [], "series": []}
+    res_gdp: Dict[str, Any] = {"facts": [], "series": []}
+    res_inf: Dict[str, Any] = {"facts": [], "series": []}
+    res_debt: Dict[str, Any] = {"facts": [], "series": []}
+    res_mil: Dict[str, Any] = {"facts": [], "series": []}
+    res_en: Dict[str, Any] = {"facts": [], "series": []}
+    res_bis: Dict[str, Any] = {"facts": [], "series": []}
+
+    if fetch_live:
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            f_trade = pool.submit(fetch_bilateral_trade, a, b, db_path=db_path)
+            f_gdp = pool.submit(fetch_imf_indicator, [a, b], "NGDP_RPCH", db_path=db_path)
+            f_inf = pool.submit(fetch_imf_indicator, [a, b], "PCPIPCH", db_path=db_path)
+            f_debt = pool.submit(fetch_imf_indicator, [a, b], "GGXWDG_NGDP", db_path=db_path)
+            f_mil = pool.submit(fetch_worldbank_indicator, [a, b], "MS.MIL.XPND.GD.ZS", db_path=db_path)
+            f_en = pool.submit(fetch_worldbank_indicator, [a, b], "EG.IMP.CONS.ZS", db_path=db_path)
+            f_bis = pool.submit(fetch_bis_policy_rates, [a, b], db_path=db_path)
+            for name_ref, fut in (
+                ("trade", f_trade), ("gdp", f_gdp), ("inf", f_inf),
+                ("debt", f_debt), ("mil", f_mil), ("en", f_en), ("bis", f_bis),
+            ):
+                try:
+                    val = fut.result(timeout=16)
+                    if name_ref == "trade":
+                        res_trade = val
+                    elif name_ref == "gdp":
+                        res_gdp = val
+                    elif name_ref == "inf":
+                        res_inf = val
+                    elif name_ref == "debt":
+                        res_debt = val
+                    elif name_ref == "mil":
+                        res_mil = val
+                    elif name_ref == "en":
+                        res_en = val
+                    elif name_ref == "bis":
+                        res_bis = val
+                except Exception:
+                    pass
+
+    def _pair_row(label: str, fact_list: Sequence[Dict[str, Any]], dataset: str, default_url: str) -> Optional[Dict[str, str]]:
+        fa = next((f for f in fact_list if str(f.get("country_iso3", "")).upper() == a), None)
+        fb = next((f for f in fact_list if str(f.get("country_iso3", "")).upper() == b), None)
+        if not fa and not fb:
+            return None
+        return {
+            "metric": label,
+            "val_a": str(fa["metric_value"]) if fa else "—",
+            "val_b": str(fb["metric_value"]) if fb else "—",
+            "period": str((fa or fb).get("period", "")),
+            "dataset": str((fa or fb).get("dataset_name", dataset)),
+            "safe_url": db.sanitize_http_url((fa or fb).get("source_url", default_url)),
+        }
+
+    rows: List[Dict[str, str]] = []
+    for lbl, fl, ds, url in (
+        ("Real GDP Growth (Annual %)", res_gdp.get("facts", []), "IMF WEO", "https://www.imf.org/external/datamapper/"),
+        ("Consumer Price Inflation (%)", res_inf.get("facts", []), "IMF WEO", "https://www.imf.org/external/datamapper/"),
+        ("Central Bank Policy Rate (%)", res_bis.get("facts", []), "BIS", "https://data.bis.org/"),
+        ("General Govt. Gross Debt (% GDP)", res_debt.get("facts", []), "IMF WEO", "https://www.imf.org/external/datamapper/"),
+        ("Military Expenditure (% of GDP)", res_mil.get("facts", []), "World Bank WDI", "https://data.worldbank.org/"),
+        ("Net Energy Imports (% of Use)", res_en.get("facts", []), "World Bank WDI", "https://data.worldbank.org/"),
+    ):
+        r = _pair_row(lbl, fl, ds, url)
+        if r:
+            rows.append(r)
+
+    charts: List[Dict[str, Any]] = []
+    for ck, title, ctype, unit, series, ds, src_url in (
+        (
+            "bilateral_trade",
+            res_trade.get("title") or f"{name_a}–{name_b} Bilateral Merchandise Trade",
+            "bar",
+            res_trade.get("unit", "USD Billions"),
+            res_trade.get("series") or [],
+            res_trade.get("dataset_name", "UN Comtrade"),
+            res_trade.get("source_url", "https://comtradeplus.un.org/"),
+        ),
+        (
+            "policy_rates",
+            f"Central Bank Policy Rates: {name_a} vs. {name_b}",
+            "line",
+            "%",
+            res_bis.get("series") or [],
+            res_bis.get("dataset_name", "BIS Policy Rates"),
+            res_bis.get("source_url", "https://data.bis.org/"),
+        ),
+        (
+            "gdp_growth",
+            f"Real GDP Growth (%): {name_a} vs. {name_b}",
+            "line",
+            "%",
+            res_gdp.get("series") or [],
+            res_gdp.get("dataset_name", "IMF World Economic Outlook"),
+            res_gdp.get("source_url", "https://www.imf.org/external/datamapper/"),
+        ),
+    ):
+        if series:
+            subtitle = _facts._compute_chart_insight(series, unit, ds)
+            spec = {
+                "title": title,
+                "chart_type": ctype,
+                "unit": unit,
+                "event_date": "",
+                "series": series,
+            }
+            charts.append({
+                "key": ck,
+                "title": title,
+                "subtitle": subtitle,
+                "dataset_name": ds,
+                "safe_source_url": db.sanitize_http_url(src_url),
+                "spec_json": json.dumps(spec),
+            })
+
+    # Query shared active Meridian dossiers involving BOTH countries
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    shared_briefs: List[Dict[str, Any]] = []
+    try:
+        all_rows = conn.execute(
+            """
+            SELECT slug, title, pillar, countries_json, event_date, impact_score, source_count
+            FROM dossiers WHERE status = 'active'
+            ORDER BY impact_score DESC, event_date DESC LIMIT 120
+            """
+        ).fetchall()
+        for r in all_rows:
+            try:
+                cs = set(str(x).upper() for x in json.loads(str(r["countries_json"] or "[]")))
+            except Exception:
+                cs = set()
+            if a in cs and b in cs:
+                shared_briefs.append({
+                    "slug": str(r["slug"]),
+                    "title": str(r["title"]),
+                    "pillar": str(r["pillar"]),
+                    "pillar_label": str(_cfg.PILLARS.get(str(r["pillar"]), {}).get("short", str(r["pillar"]).title())),
+                    "event_date": str(r["event_date"]),
+                    "impact_score": int(r["impact_score"] or 0),
+                    "source_count": int(r["source_count"] or 1),
+                })
+                if len(shared_briefs) >= 8:
+                    break
+    finally:
+        conn.close()
+
+    return {
+        "iso_a": a,
+        "iso_b": b,
+        "name_a": name_a,
+        "name_b": name_b,
+        "trade_facts": res_trade.get("facts") or [],
+        "rows": rows,
+        "charts": charts[:3],
+        "shared_briefs": shared_briefs,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 2. Interactive World Flashpoint & Chokepoint Map Data (`/map`)
+# ---------------------------------------------------------------------------
+def build_world_map_data(*, db_path: str = "") -> Dict[str, Any]:
+    """
+    Aggregates live active geopolitical hotspots by country + strategic maritime
+    chokepoints into clean SVG coordinates for the interactive Editorial World Map.
+    """
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    try:
+        d_rows = conn.execute(
+            """
+            SELECT id, slug, title, pillar, countries_json, event_date, impact_score, source_count
+            FROM dossiers WHERE status = 'active'
+            ORDER BY impact_score DESC, event_date DESC LIMIT 150
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+
+    country_agg: Dict[str, Dict[str, Any]] = {}
+    choke_mentions: Dict[str, List[Dict[str, Any]]] = {cp["key"]: [] for cp in STRATEGIC_CHOKEPOINTS}
+
+    for r in d_rows:
+        d = dict(r)
+        imp = int(d.get("impact_score") or 0)
+        try:
+            cs = [str(x).upper() for x in json.loads(str(d.get("countries_json") or "[]"))]
+        except Exception:
+            cs = []
+        for iso in cs:
+            if iso not in COUNTRY_COORDS:
+                continue
+            entry = country_agg.setdefault(iso, {
+                "iso3": iso,
+                "name": str(_cfg.COUNTRY_REGISTRY.get(iso, {}).get("name", iso)),
+                "brief_count": 0,
+                "max_impact": 0,
+                "top_slug": "",
+                "top_title": "",
+                "pillar": str(d["pillar"]),
+            })
+            entry["brief_count"] += 1
+            if imp >= entry["max_impact"]:
+                entry["max_impact"] = imp
+                entry["top_slug"] = str(d["slug"])
+                entry["top_title"] = str(d["title"])
+                entry["pillar"] = str(d["pillar"])
+
+        # Match maritime chokepoints
+        for cp_key in visuals.detect_chokepoints(str(d["title"]), ""):
+            if cp_key in choke_mentions and len(choke_mentions[cp_key]) < 3:
+                choke_mentions[cp_key].append({
+                    "slug": str(d["slug"]),
+                    "title": str(d["title"]),
+                    "impact_score": imp,
+                    "event_date": str(d["event_date"]),
+                })
+
+    hotspots: List[Dict[str, Any]] = []
+    for iso, ag in sorted(country_agg.items(), key=lambda kv: (-kv[1]["max_impact"], -kv[1]["brief_count"])):
+        lat, lon = COUNTRY_COORDS[iso]
+        x, y = _project_svg_xy(lat, lon)
+        radius = 5 + min(11, int(ag["max_impact"] / 10))
+        hotspots.append({
+            **ag,
+            "lat": lat,
+            "lon": lon,
+            "x": x,
+            "y": y,
+            "radius": radius,
+            "severity": "high" if ag["max_impact"] >= 60 else ("medium" if ag["max_impact"] >= 35 else "low"),
+        })
+
+    chokepoints_out: List[Dict[str, Any]] = []
+    for cp in STRATEGIC_CHOKEPOINTS:
+        x, y = _project_svg_xy(cp["lat"], cp["lon"])
+        related = choke_mentions.get(cp["key"], [])
+        status = "elevated" if related else "monitoring"
+        chokepoints_out.append({
+            **cp,
+            "x": x,
+            "y": y,
+            "status": status,
+            "related_briefs": related,
+        })
+
+    return {
+        "hotspots": hotspots,
+        "chokepoints": chokepoints_out,
+        "active_countries": len(hotspots),
+        "elevated_chokepoints": sum(1 for c in chokepoints_out if c["status"] == "elevated"),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 3. 60-Second Daily World Brief Digest (`/daily`)
+# ---------------------------------------------------------------------------
+def build_daily_digest(*, limit: int = 5, db_path: str = "") -> Dict[str, Any]:
+    """Compiles the Top 5 global developments into a 60-second executive morning briefing."""
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT d.*,
+                   da.bottom_line AS deep_bottom_line,
+                   (SELECT COUNT(*) FROM dossier_facts f WHERE f.dossier_id = d.id) AS fact_count,
+                   (SELECT COUNT(*) FROM dossier_charts c WHERE c.dossier_id = d.id) AS chart_count
+            FROM dossiers d
+            LEFT JOIN dossier_deep_analysis da ON da.dossier_id = d.id
+            WHERE d.status = 'active'
+            ORDER BY d.impact_score DESC, (chart_count > 0) DESC, d.event_date DESC
+            LIMIT ?
+            """,
+            (max(1, min(int(limit), 10)),),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        try:
+            bullets = json.loads(str(d.get("brief_bullets_json") or "[]"))
+        except Exception:
+            bullets = []
+        try:
+            countries = json.loads(str(d.get("countries_json") or "[]"))
+        except Exception:
+            countries = []
+        verdict = str(d.get("deep_bottom_line") or "").strip() or (str(bullets[0]) if bullets else str(d["title"]))
+        imp = int(d.get("impact_score") or 0)
+        items.append({
+            "slug": str(d["slug"]),
+            "title": str(d["title"]),
+            "pillar": str(d["pillar"]),
+            "pillar_label": str(_cfg.PILLARS.get(str(d["pillar"]), {}).get("short", str(d["pillar"]).title())),
+            "countries": countries,
+            "event_date": str(d["event_date"]),
+            "impact_score": imp,
+            "impact_tier": "High" if imp >= 60 else ("Medium" if imp >= 35 else "Low"),
+            "source_count": int(d.get("source_count") or 1),
+            "fact_count": int(d.get("fact_count") or 0),
+            "chart_count": int(d.get("chart_count") or 0),
+            "verdict": verdict,
+        })
+
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    md_lines = [f"# Meridian 60-Second World Brief — {today_str}", ""]
+    for idx, it in enumerate(items, start=1):
+        md_lines.append(f"{idx}. **{it['title']}** (Impact {it['impact_score']}/100 · {it['pillar_label']})")
+        md_lines.append(f"   {it['verdict']}")
+        md_lines.append("")
+
+    return {
+        "date": today_str,
+        "items": items,
+        "share_markdown": "\n".join(md_lines).strip(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 4. Optional Free Telegram Channel Auto-Broadcaster
+# ---------------------------------------------------------------------------
+def broadcast_breaking_to_telegram(
+    dossier_id: int,
+    *,
+    base_url: str = "",
+    db_path: str = "",
+) -> bool:
+    """
+    Posts a high-impact brief (Impact >= 75) once to a configured public Telegram channel.
+    No-ops cleanly unless TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID are set.
+    """
+    if os.getenv("MERIDIAN_TESTING", "").strip() == "1":
+        return False
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    channel = os.getenv("TELEGRAM_CHANNEL_ID", "").strip()
+    if not token or not channel:
+        return False
+
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    try:
+        already = conn.execute(
+            "SELECT 1 FROM dossier_updates WHERE dossier_id = ? AND event_type = 'telegram_broadcast' LIMIT 1",
+            (dossier_id,),
+        ).fetchone()
+        if already:
+            return False
+        row = conn.execute("SELECT * FROM dossiers WHERE id = ? LIMIT 1", (dossier_id,)).fetchone()
+        if not row or int(row["impact_score"] or 0) < 75:
+            return False
+        d = dict(row)
+    finally:
+        conn.close()
+
+    deep = deep_analysis.load_deep_analysis(dossier_id, db_path=db_path)
+    verdict = (deep or {}).get("bottom_line") or ""
+    if not verdict:
+        try:
+            bullets = json.loads(str(d.get("brief_bullets_json") or "[]"))
+            verdict = str(bullets[0]) if bullets else ""
+        except Exception:
+            verdict = ""
+
+    site = (base_url or os.getenv("MERIDIAN_PUBLIC_URL") or "https://ravi486chauhan-extrovertnerd-geo.hf.space").rstrip("/")
+    link = f"{site}/brief/{d['slug']}"
+    msg = (
+        f"MERIDIAN BRIEF · IMPACT {d['impact_score']}/100\n\n"
+        f"{d['title']}\n\n"
+        f"{verdict[:320]}\n\n"
+        f"Full brief, charts & sources: {link}"
+    )
+    try:
+        resp = requests.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": channel, "text": msg, "disable_web_page_preview": False},
+            timeout=8,
+        )
+        if resp.status_code == 200:
+            deep_analysis.record_dossier_update(
+                dossier_id, "telegram_broadcast", "Posted to Telegram briefing channel.", db_path=db_path
+            )
+            return True
+    except Exception:
+        pass
+    return False
+
+
+# ---------------------------------------------------------------------------
+# 5. Dynamic Editorial OpenGraph SVG Share Card (`/og/{slug}.svg`)
+# ---------------------------------------------------------------------------
+def build_og_svg_card(dossier: Dict[str, Any], top_metric: str = "") -> str:
+    """Renders a crisp 1200x630 editorial OpenGraph SVG card matching ExtrovertNerd dark tokens."""
+    title = str(dossier.get("title") or "Meridian Intelligence Brief")
+    wrapped = textwrap.wrap(title, width=38)[:3]
+    if len(wrapped) == 3 and len(title) > sum(len(x) for x in wrapped) + 4:
+        wrapped[2] = wrapped[2].rstrip(" .,:;") + "..."
+
+    pillar = _html.escape(str(dossier.get("pillar_label") or dossier.get("pillar", "")).upper())
+    event_date = _html.escape(str(dossier.get("event_date") or ""))
+    imp = int(dossier.get("impact_score") or 0)
+    src_cnt = int(dossier.get("source_count") or 1)
+    metric_line = _html.escape(top_metric[:78]) if top_metric else f"Audited against {src_cnt} primary source(s) & official datasets"
+
+    title_svg = ""
+    y_pos = 235
+    for line in wrapped:
+        title_svg += f'<text x="72" y="{y_pos}" fill="#f3f2ed" font-family="Inter, system-ui, sans-serif" font-size="48" font-weight="700">{_html.escape(line)}</text>\n'
+        y_pos += 62
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#0f0f0e"/>
+  <rect x="0" y="0" width="1200" height="6" fill="#e85d2a"/>
+  <rect x="44" y="44" width="1112" height="542" fill="#171715" stroke="#2c2c29" stroke-width="2"/>
+  <text x="72" y="102" fill="#e85d2a" font-family="IBM Plex Mono, monospace" font-size="20" font-weight="700" letter-spacing="2">MERIDIAN · GEOPOLITICAL INTELLIGENCE</text>
+  <text x="1128" y="102" text-anchor="end" fill="#9e9d96" font-family="IBM Plex Mono, monospace" font-size="18">{event_date}</text>
+  <rect x="72" y="132" width="230" height="36" fill="#232320" stroke="#2c2c29"/>
+  <text x="88" y="156" fill="#f3f2ed" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="600">{pillar}</text>
+  <rect x="316" y="132" width="210" height="36" fill="#e85d2a"/>
+  <text x="334" y="156" fill="#ffffff" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="700">IMPACT {imp}/100</text>
+  {title_svg}
+  <line x1="72" y1="458" x2="1128" y2="458" stroke="#2c2c29" stroke-width="1"/>
+  <text x="72" y="502" fill="#d4d3cc" font-family="IBM Plex Mono, monospace" font-size="20">{metric_line}</text>
+  <text x="72" y="548" fill="#9e9d96" font-family="IBM Plex Mono, monospace" font-size="16">Zero-hallucination briefs · Interactive official charts · Live source receipts</text>
+</svg>"""

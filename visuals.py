@@ -145,8 +145,8 @@ def extract_story_number_callouts(
 
 
 _CHOKEPOINT_PATTERNS: Dict[str, re.Pattern] = {
-    "hormuz": re.compile(r"\b(strait\s+of\s+hormuz|hormuz|persian\s+gulf\s+tanker)\b", re.IGNORECASE),
-    "bab_el_mandeb": re.compile(r"\b(red\s+sea|bab\s+el[\-\s]mandeb|houthi|gulf\s+of\s+aden)\b", re.IGNORECASE),
+    "hormuz": re.compile(r"\b(strait\s+of\s+hormuz|hormuz|persian\s+gulf|gulf\s+shipping|gulf\s+tanker|oman\s+strait)\b", re.IGNORECASE),
+    "bab_el_mandeb": re.compile(r"\b(red\s+sea|bab\s+el[\-\s]mandeb|houthi|gulf\s+of\s+aden|arabian\s+sea\s+shipping)\b", re.IGNORECASE),
     "suez": re.compile(r"\b(suez\s+canal|suez)\b", re.IGNORECASE),
     "malacca": re.compile(r"\b(strait\s+of\s+malacca|malacca|south\s+china\s+sea\s+shipping)\b", re.IGNORECASE),
     "panama": re.compile(r"\b(panama\s+canal)\b", re.IGNORECASE),

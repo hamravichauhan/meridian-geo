@@ -47,6 +47,7 @@ import db
 import deep_analysis
 import hf_sync
 import hubs
+import tools
 import visuals
 import watcher
 import worker as _worker_mod
@@ -567,6 +568,17 @@ def brief_detail_page(request: Request, slug: str):
         "impact_matrix": impact_clean,
     }
 
+    json_ld_obj = {
+        "@context": "https://schema.org",
+        "@type": "NewsArticle",
+        "headline": dossier_ctx["title"],
+        "datePublished": dossier_ctx["event_date"],
+        "description": (deep_ctx.get("bottom_line") or dossier_ctx["title"])[:260],
+        "publisher": {"@type": "Organization", "name": "Meridian Geopolitical Intelligence"},
+        "articleSection": dossier_ctx["pillar_label"],
+    }
+    json_ld_str = json.dumps(json_ld_obj).replace("</", "<\\/")
+
     return templates.TemplateResponse(
         request,
         "dossier.html",
@@ -578,6 +590,7 @@ def brief_detail_page(request: Request, slug: str):
             "shock_sim": shock_sim,
             "shock_sim_json": json.dumps(shock_sim) if shock_sim else "",
             "brief_updates": brief_updates,
+            "json_ld_str": json_ld_str,
             "facts": fact_rows,
             "key_kpis": fact_rows[:4],
             "story_numbers": story_numbers,
@@ -903,6 +916,149 @@ def api_country_hub(iso3: str):
     if not hub:
         raise HTTPException(status_code=404, detail="Country not found.")
     return hub
+
+
+@app.get("/compare", response_class=HTMLResponse)
+def compare_page(request: Request, a: str = Query(default="IND"), b: str = Query(default="USA")):
+    comp = tools.build_country_comparison(a, b, fetch_live=(os.getenv("MERIDIAN_TESTING", "").strip() != "1"))
+    all_countries = sorted(
+        [(iso, str(m["name"])) for iso, m in _cfg.COUNTRY_REGISTRY.items()],
+        key=lambda x: x[1],
+    )
+    return templates.TemplateResponse(
+        request,
+        "compare.html",
+        {
+            "active_nav": "compare",
+            "comp": comp,
+            "all_countries": all_countries,
+            "stats": _global_stats(),
+        },
+    )
+
+
+@app.get("/map", response_class=HTMLResponse)
+def world_map_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "map.html",
+        {
+            "active_nav": "map",
+            "map_data": tools.build_world_map_data(),
+            "stats": _global_stats(),
+        },
+    )
+
+
+@app.get("/daily", response_class=HTMLResponse)
+def daily_digest_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "daily.html",
+        {
+            "active_nav": "daily",
+            "digest": tools.build_daily_digest(limit=5),
+            "stats": _global_stats(),
+        },
+    )
+
+
+@app.get("/daily.xml")
+def daily_rss_feed(request: Request):
+    base = str(request.base_url).rstrip("/")
+    dig = tools.build_daily_digest(limit=5)
+    parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0"><channel>',
+        "<title>Meridian — 60-Second Daily World Brief</title>",
+        f"<link>{_html.escape(base + '/daily')}</link>",
+        "<description>Daily top-5 verified geopolitical developments backed by official datasets.</description>",
+    ]
+    for it in dig["items"]:
+        link = f"{base}/brief/{it['slug']}"
+        parts.append(
+            "<item>"
+            f"<title>{_html.escape(it['title'])}</title>"
+            f"<link>{_html.escape(link)}</link>"
+            f"<guid>{_html.escape(link)}</guid>"
+            f"<description>{_html.escape(it['verdict'])}</description>"
+            "</item>"
+        )
+    parts.append("</channel></rss>")
+    return Response(content="\n".join(parts), media_type="application/rss+xml; charset=utf-8")
+
+
+@app.get("/og/{slug}.svg")
+def og_share_card_svg(slug: str):
+    conn = db.get_db_connection()
+    try:
+        row = conn.execute("SELECT * FROM dossiers WHERE slug = ? LIMIT 1", (slug,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Brief not found.")
+        d = dict(row)
+        top_fact = conn.execute(
+            "SELECT metric_name, metric_value, period FROM dossier_facts WHERE dossier_id = ? ORDER BY id ASC LIMIT 1",
+            (int(d["id"]),),
+        ).fetchone()
+    finally:
+        conn.close()
+    d["pillar_label"] = str(_cfg.PILLARS.get(str(d["pillar"]), {}).get("short", str(d["pillar"]).title()))
+    metric_line = (
+        f"{top_fact['metric_name']}: {top_fact['metric_value']} ({top_fact['period']})"
+        if top_fact
+        else ""
+    )
+    svg = tools.build_og_svg_card(d, top_metric=metric_line)
+    return Response(content=svg, media_type="image/svg+xml; charset=utf-8")
+
+
+@app.get("/robots.txt")
+def robots_txt(request: Request):
+    base = str(request.base_url).rstrip("/")
+    body = f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n"
+    return Response(content=body, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml(request: Request):
+    base = str(request.base_url).rstrip("/")
+    urls = [
+        f"{base}/",
+        f"{base}/daily",
+        f"{base}/map",
+        f"{base}/compare",
+        f"{base}/countries",
+        f"{base}/arcs",
+        f"{base}/watcher",
+        f"{base}/methodology",
+    ]
+    conn = db.get_db_connection()
+    try:
+        rows = conn.execute(
+            "SELECT slug, updated_at FROM dossiers WHERE status = 'active' ORDER BY impact_score DESC, event_date DESC LIMIT 200"
+        ).fetchall()
+    finally:
+        conn.close()
+    parts = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for u in urls:
+        parts.append(f"<url><loc>{_html.escape(u)}</loc></url>")
+    for r in rows:
+        loc = f"{base}/brief/{r['slug']}"
+        lastmod = str(r["updated_at"] or "")[:10]
+        lm_tag = f"<lastmod>{_html.escape(lastmod)}</lastmod>" if lastmod else ""
+        parts.append(f"<url><loc>{_html.escape(loc)}</loc>{lm_tag}</url>")
+    parts.append("</urlset>")
+    return Response(content="\n".join(parts), media_type="application/xml; charset=utf-8")
+
+
+@app.get("/api/v1/map")
+def api_world_map():
+    return tools.build_world_map_data()
+
+
+@app.get("/api/v1/daily")
+def api_daily_digest():
+    return tools.build_daily_digest(limit=5)
 
 
 @app.get("/api/v1/arcs")

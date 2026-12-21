@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}60-Second Daily World Brief ({{ digest.date }}) — Meridian{% endblock %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/">World</a>
+    <span aria-hidden="true">&rsaquo;</span>
+    <span>Daily World Brief</span>
+</nav>
+
+<section style="margin-bottom:24px;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; border-bottom:2px solid var(--line); padding-bottom:16px;">
+        <div>
+            <div class="mono accent-text" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em; margin-bottom:6px;">
+                DAILY EXECUTIVE DIGEST · {{ digest.date }}
+            </div>
+            <h1 style="font-size:var(--text-2xl); margin:0 0 6px;">The 60-Second World Brief</h1>
+            <p class="muted" style="margin:0;">Top 5 highest-impact geopolitical developments right now — verified against primary wires and official datasets.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="copyDigestBtn" class="btn sm primary">Copy Daily Digest</button>
+            <a href="/daily.xml" class="btn sm">Daily RSS</a>
+            <button type="button" onclick="window.print()" class="btn sm">Print / PDF</button>
+        </div>
+    </div>
+</section>
+
+<section style="display:flex; flex-direction:column; gap:16px; margin-bottom:30px;" aria-label="Top 5 daily briefs">
+    {% for it in digest["items"] %}
+    <article class="card" style="border-left:3px solid {% if it.impact_score >= 60 %}var(--accent){% else %}var(--line){% endif %};">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <span class="mono accent-text" style="font-weight:700; font-size:13px;">#{{ loop.index }}</span>
+                <span class="tag">{{ it.pillar_label }}</span>
+                {% for c in it.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
+            </div>
+            <span class="mono muted" style="font-size:12px;">Impact <strong style="color:var(--ink);">{{ it.impact_score }}/100</strong> · {{ it.event_date }}</span>
+        </div>
+
+        <h2 style="font-size:20px; margin:0 0 8px; line-height:1.3;">
+            <a href="/brief/{{ it.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ it.title }}</a>
+        </h2>
+        <p style="font-size:15.5px; line-height:1.6; margin:0 0 12px; color:var(--ink);">{{ it.verdict }}</p>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px dashed var(--line); padding-top:10px;">
+            <span class="mono muted" style="font-size:11.5px;">
+                {{ it.source_count }} source{% if it.source_count != 1 %}s{% endif %}
+                {% if it.fact_count %} · {{ it.fact_count }} official metrics{% endif %}
+                {% if it.chart_count %} · {{ it.chart_count }} chart{% if it.chart_count != 1 %}s{% endif %}{% endif %}
+            </span>
+            <a href="/brief/{{ it.slug }}" class="mono accent-text" style="font-size:12.5px; font-weight:600;">Read Full 7-Layer Brief &rarr;</a>
+        </div>
+    </article>
+    {% else %}
+    <div class="card muted">Daily briefing is currently compiling from live sources. Check back shortly.</div>
+    {% endfor %}
+</section>
+
+<textarea id="digestRawMd" class="sr-only" aria-hidden="true">{{ digest.share_markdown }}</textarea>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var btn = document.getElementById('copyDigestBtn');
+    var raw = document.getElementById('digestRawMd');
+    if (btn && raw) {
+        btn.addEventListener('click', async function () {
+            try {
+                await navigator.clipboard.writeText(raw.value || '');
+                btn.textContent = 'Copied Digest';
+                setTimeout(function () { btn.textContent = 'Copy Daily Digest'; }, 1800);
+            } catch (e) {}
+        });
+    }
+})();
+</script>
+{% endblock %}

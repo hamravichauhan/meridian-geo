@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Compare {{ comp.name_a }} vs {{ comp.name_b }} — Meridian Workbench{% endblock %}
+{% block extra_head %}
+<script src="/static/echarts.common.min.js" defer></script>
+<script src="/static/charts.js" defer></script>
+{% endblock %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/">World</a>
+    <span aria-hidden="true">&rsaquo;</span>
+    <a href="/countries">Countries</a>
+    <span aria-hidden="true">&rsaquo;</span>
+    <span>Compare {{ comp.name_a }} vs {{ comp.name_b }}</span>
+</nav>
+
+<section style="margin-bottom:24px;">
+    <div class="mono accent-text" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em; margin-bottom:6px;">
+        BILATERAL INTELLIGENCE WORKBENCH
+    </div>
+    <h1 style="font-size:var(--text-2xl); margin-bottom:8px;">{{ comp.name_a }} vs. {{ comp.name_b }}</h1>
+    <p class="muted" style="max-width:740px; margin:0 0 16px;">
+        Side-by-side official bilateral trade, macro exposure, defense spending, central bank rates, and shared Meridian briefs.
+    </p>
+
+    <form action="/compare" method="get" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+        <label for="cmpA" class="sr-only">First country</label>
+        <select id="cmpA" name="a" style="min-width:190px; font-family:var(--mono); font-size:13px;">
+            {% for iso, nm in all_countries %}
+            <option value="{{ iso }}" {% if iso == comp.iso_a %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
+            {% endfor %}
+        </select>
+        <span class="mono muted" style="font-weight:700;">VS</span>
+        <label for="cmpB" class="sr-only">Second country</label>
+        <select id="cmpB" name="b" style="min-width:190px; font-family:var(--mono); font-size:13px;">
+            {% for iso, nm in all_countries %}
+            <option value="{{ iso }}" {% if iso == comp.iso_b %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn primary">Compare</button>
+    </form>
+
+    <div class="chip-strip">
+        <a href="/compare?a=IND&amp;b=USA" class="chip {% if comp.iso_a == 'IND' and comp.iso_b == 'USA' %}active{% endif %}">India vs US</a>
+        <a href="/compare?a=IND&amp;b=CHN" class="chip {% if comp.iso_a == 'IND' and comp.iso_b == 'CHN' %}active{% endif %}">India vs China</a>
+        <a href="/compare?a=USA&amp;b=CHN" class="chip {% if comp.iso_a == 'USA' and comp.iso_b == 'CHN' %}active{% endif %}">US vs China</a>
+        <a href="/compare?a=EUR&amp;b=RUS" class="chip {% if comp.iso_a == 'EUR' and comp.iso_b == 'RUS' %}active{% endif %}">EU vs Russia</a>
+        <a href="/compare?a=IND&amp;b=EUR" class="chip {% if comp.iso_a == 'IND' and comp.iso_b == 'EUR' %}active{% endif %}">India vs EU</a>
+    </div>
+</section>
+
+{% if comp.trade_facts %}
+<section style="margin-bottom:24px;" aria-label="Bilateral trade snapshot">
+    <div class="story-nums-grid">
+        {% for tf in comp.trade_facts[:3] %}
+        <div class="kpi-tile">
+            <span class="kpi-label">{{ tf.metric_name }}</span>
+            <span class="kpi-value accent-text">{{ tf.metric_value }}</span>
+            <span class="kpi-sub">{{ tf.period }} · {{ tf.dataset_name }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if comp.charts %}
+<section class="card" style="margin-bottom:26px;" aria-label="Comparison charts">
+    <h2 style="font-size:var(--text-xl); margin-bottom:12px;">Interactive Official Comparison</h2>
+    {% if comp.charts | length > 1 %}
+    <div class="chip-strip" role="tablist" style="margin-bottom:14px;">
+        {% for ch in comp.charts %}
+        <button type="button" role="tab" class="chip js-chart-tab {% if loop.first %}active{% endif %}" data-target-chart="cmp-chart-{{ ch.key }}">{{ ch.title }}</button>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% for ch in comp.charts %}
+    <div id="cmp-chart-{{ ch.key }}" class="js-chart-panel" style="display:{% if loop.first %}block{% else %}none{% endif %};">
+        <p style="font-size:14.5px; font-weight:500; margin:0 0 8px;">{{ ch.subtitle }}</p>
+        <div class="chart-stage js-meridian-chart" data-chart-spec="{{ ch.spec_json }}"></div>
+        <div class="chart-toolbar">
+            <span class="mono muted" style="font-size:12px;">
+                Source: <strong>{{ ch.dataset_name }}</strong>
+                {% if ch.safe_source_url %} · <a href="{{ ch.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Dataset &nearr;</a>{% endif %}
+            </span>
+        </div>
+    </div>
+    {% endfor %}
+</section>
+{% endif %}
+
+{% if comp.rows %}
+<section style="margin-bottom:28px;" aria-label="Side-by-side macro scorecard">
+    <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Official Macro &amp; Strategic Scorecard</h2>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Indicator</th>
+                    <th><a href="/country/{{ comp.iso_a }}" style="text-decoration:underline;">{{ comp.name_a }}</a></th>
+                    <th><a href="/country/{{ comp.iso_b }}" style="text-decoration:underline;">{{ comp.name_b }}</a></th>
+                    <th>Period</th>
+                    <th>Dataset</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in comp.rows %}
+                <tr>
+                    <td data-label="Indicator">{{ row.metric }}</td>
+                    <td data-label="{{ comp.name_a }}" class="mono" style="font-weight:700;">{{ row.val_a }}</td>
+                    <td data-label="{{ comp.name_b }}" class="mono" style="font-weight:700;">{{ row.val_b }}</td>
+                    <td data-label="Period" class="mono muted">{{ row.period }}</td>
+                    <td data-label="Dataset" class="mono muted">
+                        {% if row.safe_url %}
+                        <a href="{{ row.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ row.dataset }} &nearr;</a>
+                        {% else %}{{ row.dataset }}{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<section aria-label="Shared intelligence briefs">
+    <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <h2 style="font-size:var(--text-xl); margin:0;">Shared Intelligence Briefs ({{ comp.shared_briefs | length }})</h2>
+        <div style="display:flex; gap:10px;">
+            <a href="/country/{{ comp.iso_a }}" class="mono accent-text" style="font-size:12px; text-decoration:underline;">{{ comp.name_a }} Hub &rarr;</a>
+            <a href="/country/{{ comp.iso_b }}" class="mono accent-text" style="font-size:12px; text-decoration:underline;">{{ comp.name_b }} Hub &rarr;</a>
+        </div>
+    </div>
+    {% if comp.shared_briefs %}
+    <div class="brief-grid">
+        {% for b in comp.shared_briefs %}
+        <article class="card">
+            <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                <span class="tag">{{ b.pillar_label }}</span>
+                <span class="mono muted" style="font-size:11.5px;">Impact {{ b.impact_score }}/100 · {{ b.event_date }}</span>
+            </div>
+            <h3 style="font-size:16.5px; margin-bottom:8px;">
+                <a href="/brief/{{ b.slug }}" style="text-decoration:underline; text-underline-offset:2px;">{{ b.title }}</a>
+            </h3>
+            <span class="mono muted" style="font-size:11.5px;">{{ b.source_count }} source{% if b.source_count != 1 %}s{% endif %}</span>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card muted">No active shared briefs directly linking both {{ comp.name_a }} and {{ comp.name_b }} right now. Explore each Country Hub above.</div>
+    {% endif %}
+</section>
+{% endblock %}

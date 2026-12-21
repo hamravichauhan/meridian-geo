@@ -9,7 +9,7 @@
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ self.title() }}">
     <meta property="og:description" content="{{ self.meta_description() }}">
-    <meta name="twitter:card" content="summary">
+    {% block og_extra %}<meta name="twitter:card" content="summary">{% endblock %}
     <meta name="twitter:title" content="{{ self.title() }}">
     <meta name="twitter:description" content="{{ self.meta_description() }}">
     <link rel="alternate" type="application/rss+xml" title="Meridian Geopolitical Briefs RSS" href="/rss.xml">
@@ -40,10 +40,11 @@
 
         <nav class="desktop-nav" aria-label="Primary navigation">
             <a href="/" class="nav-link {% if active_nav == 'briefs' %}active{% endif %}" {% if active_nav == 'briefs' %}aria-current="page"{% endif %}>World</a>
+            <a href="/daily" class="nav-link {% if active_nav == 'daily' %}active{% endif %}" {% if active_nav == 'daily' %}aria-current="page"{% endif %}>Daily</a>
+            <a href="/map" class="nav-link {% if active_nav == 'map' %}active{% endif %}" {% if active_nav == 'map' %}aria-current="page"{% endif %}>Map</a>
+            <a href="/compare" class="nav-link {% if active_nav == 'compare' %}active{% endif %}" {% if active_nav == 'compare' %}aria-current="page"{% endif %}>Compare</a>
             <a href="/countries" class="nav-link {% if active_nav == 'countries' %}active{% endif %}" {% if active_nav == 'countries' %}aria-current="page"{% endif %}>Countries</a>
-            <a href="/arcs" class="nav-link {% if active_nav == 'arcs' %}active{% endif %}" {% if active_nav == 'arcs' %}aria-current="page"{% endif %}>Story Arcs</a>
-            <a href="/watcher" class="nav-link {% if active_nav == 'watcher' %}active{% endif %}" {% if active_nav == 'watcher' %}aria-current="page"{% endif %}>URL Watcher</a>
-            <a href="/methodology" class="nav-link {% if active_nav == 'methodology' %}active{% endif %}" {% if active_nav == 'methodology' %}aria-current="page"{% endif %}>Methodology</a>
+            <a href="/watcher" class="nav-link {% if active_nav == 'watcher' %}active{% endif %}" {% if active_nav == 'watcher' %}aria-current="page"{% endif %}>Watcher</a>
         </nav>
 
         <div class="nav-actions">
@@ -59,10 +60,12 @@
         <div class="shell" style="padding-top:6px; padding-bottom:6px;">
             <nav class="chip-strip" aria-label="Mobile navigation">
                 <a href="/" class="chip {% if active_nav == 'briefs' %}active{% endif %}">World</a>
+                <a href="/daily" class="chip {% if active_nav == 'daily' %}active{% endif %}">Daily</a>
+                <a href="/map" class="chip {% if active_nav == 'map' %}active{% endif %}">Map</a>
+                <a href="/compare" class="chip {% if active_nav == 'compare' %}active{% endif %}">Compare</a>
                 <a href="/countries" class="chip {% if active_nav == 'countries' %}active{% endif %}">Countries</a>
                 <a href="/arcs" class="chip {% if active_nav == 'arcs' %}active{% endif %}">Story Arcs</a>
-                <a href="/watcher" class="chip {% if active_nav == 'watcher' %}active{% endif %}">URL Watcher</a>
-                <a href="/methodology" class="chip {% if active_nav == 'methodology' %}active{% endif %}">Methodology</a>
+                <a href="/watcher" class="chip {% if active_nav == 'watcher' %}active{% endif %}">Watcher</a>
             </nav>
         </div>
     </div>
@@ -76,6 +79,9 @@
     <div class="shell" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
         <span class="mono">MERIDIAN — INDEPENDENT GEOPOLITICAL INTELLIGENCE</span>
         <span class="mono" style="display:flex; gap:16px; flex-wrap:wrap;">
+            <a href="/daily" style="text-decoration:underline;">Daily Brief</a>
+            <a href="/map" style="text-decoration:underline;">Risk Map</a>
+            <a href="/compare" style="text-decoration:underline;">Compare</a>
             <a href="/countries" style="text-decoration:underline;">Countries</a>
             <a href="/arcs" style="text-decoration:underline;">Story Arcs</a>
             <a href="/watcher" style="text-decoration:underline;">URL Watcher</a>

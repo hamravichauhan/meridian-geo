@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Global Flashpoints &amp; Chokepoints Map — Meridian{% endblock %}
+
+{% block content %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/">World</a>
+    <span aria-hidden="true">&rsaquo;</span>
+    <span>Global Risk &amp; Chokepoint Map</span>
+</nav>
+
+<section style="margin-bottom:20px;">
+    <div class="mono accent-text" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em; margin-bottom:6px;">
+        SPATIAL GEOPOLITICAL MONITOR
+    </div>
+    <h1 style="font-size:var(--text-2xl); margin-bottom:8px;">Global Flashpoints &amp; Maritime Chokepoints</h1>
+    <p class="muted" style="max-width:760px; margin:0 0 14px;">
+        Click any active country node or strategic maritime chokepoint to inspect live briefs, shipping corridors, and country exposure hubs.
+    </p>
+    <div class="mono muted" style="font-size:12px; display:flex; gap:14px; flex-wrap:wrap;">
+        <span><strong style="color:var(--ink);">{{ map_data.active_countries }}</strong> active countries</span>
+        <span>·</span>
+        <span><strong style="color:var(--accent-text);">{{ map_data.elevated_chokepoints }}/7</strong> chokepoints with active alerts</span>
+        <span>·</span>
+        <span>Circle = Country Hotspot · Diamond = Maritime Chokepoint</span>
+    </div>
+</section>
+
+<!-- Crisp Theme-Synced Editorial SVG World Map (Zero Paid Mapbox Keys, Instant Load) -->
+<section class="card" style="margin-bottom:24px; padding:16px;" aria-label="Interactive geopolitical world map">
+    <div style="position:relative; width:100%; overflow:hidden; background:var(--paper); border:1px solid var(--line);">
+        <svg viewBox="0 0 1000 500" style="width:100%; height:auto; display:block;" role="img" aria-label="Global flashpoint and maritime chokepoint coordinate map">
+            <!-- Subtle latitude/longitude graticule -->
+            <g stroke="var(--line)" stroke-width="0.7" opacity="0.65">
+                <line x1="0" y1="125" x2="1000" y2="125"/>
+                <line x1="0" y1="250" x2="1000" y2="250" stroke-dasharray="4 4"/>
+                <line x1="0" y1="375" x2="1000" y2="375"/>
+                <line x1="250" y1="0" x2="250" y2="500"/>
+                <line x1="500" y1="0" x2="500" y2="500" stroke-dasharray="4 4"/>
+                <line x1="750" y1="0" x2="750" y2="500"/>
+            </g>
+            <!-- Simplified editorial continent silhouettes -->
+            <g fill="var(--surface-subtle)" stroke="var(--line)" stroke-width="1">
+                <!-- North America -->
+                <path d="M 85,75 L 285,65 L 325,135 L 255,215 L 210,235 L 185,200 L 145,175 L 95,125 Z"/>
+                <!-- South America -->
+                <path d="M 275,245 L 360,265 L 385,335 L 330,445 L 295,435 L 270,330 Z"/>
+                <!-- Europe -->
+                <path d="M 460,72 L 585,68 L 595,148 L 535,165 L 470,152 Z"/>
+                <!-- Africa -->
+                <path d="M 468,170 L 580,175 L 625,245 L 585,390 L 535,405 L 495,310 L 455,235 Z"/>
+                <!-- Asia -->
+                <path d="M 590,65 L 885,72 L 905,165 L 825,235 L 750,248 L 690,220 L 630,210 L 595,155 Z"/>
+                <!-- Australia -->
+                <path d="M 795,305 L 905,305 L 918,385 L 815,390 Z"/>
+            </g>
+
+            <!-- Maritime Chokepoint Diamonds -->
+            {% for cp in map_data.chokepoints %}
+            <g class="js-map-node" style="cursor:pointer;"
+               data-kind="chokepoint"
+               data-title="{{ cp.name }}"
+               data-meta="{{ cp.share }} · Status: {{ cp.status | title }}"
+               data-link="{% if cp.related_briefs %}/brief/{{ cp.related_briefs[0].slug }}{% else %}/?pillar=energy{% endif %}"
+               data-sub="{% if cp.related_briefs %}Latest: {{ cp.related_briefs[0].title }}{% else %}Routine monitoring — no active crisis cluster{% endif %}">
+                <polygon points="{{ cp.x }},{{ cp.y - 7 }} {{ cp.x + 7 }},{{ cp.y }} {{ cp.x }},{{ cp.y + 7 }} {{ cp.x - 7 }},{{ cp.y }}"
+                         fill="{% if cp.status == 'elevated' %}var(--accent){% else %}var(--muted){% endif %}"
+                         stroke="var(--white)" stroke-width="1.5"/>
+                <title>{{ cp.name }} ({{ cp.status }})</title>
+            </g>
+            {% endfor %}
+
+            <!-- Active Country Flashpoint Circles -->
+            {% for hs in map_data.hotspots %}
+            <a href="/country/{{ hs.iso3 }}">
+                <g class="js-map-node" style="cursor:pointer;"
+                   data-kind="country"
+                   data-title="{{ hs.name }} ({{ hs.iso3 }})"
+                   data-meta="{{ hs.brief_count }} active brief(s) · Peak Impact {{ hs.max_impact }}/100"
+                   data-link="/brief/{{ hs.top_slug }}"
+                   data-sub="{{ hs.top_title }}">
+                    <circle cx="{{ hs.x }}" cy="{{ hs.y }}" r="{{ hs.radius }}"
+                            fill="{% if hs.severity == 'high' %}var(--accent){% elif hs.severity == 'medium' %}var(--partial){% else %}var(--ink){% endif %}"
+                            fill-opacity="0.82" stroke="var(--white)" stroke-width="1.5"/>
+                    <text x="{{ hs.x }}" y="{{ hs.y - hs.radius - 4 }}" text-anchor="middle"
+                          fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600">{{ hs.iso3 }}</text>
+                    <title>{{ hs.name }}: {{ hs.brief_count }} briefs (Impact {{ hs.max_impact }})</title>
+                </g>
+            </a>
+            {% endfor %}
+        </svg>
+    </div>
+
+    <!-- Live Inspector Bar Under Map -->
+    <div id="mapInspector" style="margin-top:12px; padding:12px 14px; background:var(--surface-subtle); border-left:3px solid var(--accent); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+            <div class="mono muted" id="mapInsMeta" style="font-size:11px;">HOVER OR TAP ANY NODE ON THE MAP</div>
+            <div id="mapInsTitle" style="font-weight:700; font-size:15.5px; margin-top:2px;">Explore Live Global Exposure</div>
+            <div id="mapInsSub" class="muted" style="font-size:13.5px;">Click any country circle to open its Country Exposure Hub, or inspect chokepoint corridors below.</div>
+        </div>
+        <a id="mapInsLink" href="/countries" class="btn sm">Browse Country Hubs &rarr;</a>
+    </div>
+</section>
+
+<!-- 7 Strategic Maritime Chokepoints Status Board -->
+<section style="margin-bottom:28px;" aria-label="Strategic maritime chokepoints">
+    <h2 style="font-size:var(--text-xl); margin-bottom:12px;">7 Strategic Maritime Chokepoints</h2>
+    <div class="brief-grid">
+        {% for cp in map_data.chokepoints %}
+        <div class="card" style="{% if cp.status == 'elevated' %}border-left:3px solid var(--accent);{% endif %}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                <strong>{{ cp.name }}</strong>
+                <span class="tag {% if cp.status == 'elevated' %}developing{% else %}verified{% endif %}">{{ cp.status | title }}</span>
+            </div>
+            <p class="muted" style="font-size:13.5px; margin:0 0 8px;">{{ cp.share }}</p>
+            {% if cp.related_briefs %}
+                {% for rb in cp.related_briefs[:2] %}
+                <div style="font-size:13.5px; padding-top:6px; border-top:1px dashed var(--line);">
+                    <a href="/brief/{{ rb.slug }}" style="text-decoration:underline; text-underline-offset:2px;">{{ rb.title }}</a>
+                    <span class="mono muted" style="font-size:11px;"> · Impact {{ rb.impact_score }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="mono muted" style="font-size:11.5px;">No active disruption cluster detected.</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var meta = document.getElementById('mapInsMeta');
+    var title = document.getElementById('mapInsTitle');
+    var sub = document.getElementById('mapInsSub');
+    var link = document.getElementById('mapInsLink');
+    document.querySelectorAll('.js-map-node').forEach(function (node) {
+        function update() {
+            if (meta) meta.textContent = node.getAttribute('data-meta') || '';
+            if (title) title.textContent = node.getAttribute('data-title') || '';
+            if (sub) sub.textContent = node.getAttribute('data-sub') || '';
+            if (link) {
+                link.href = node.getAttribute('data-link') || '/';
+                link.textContent = 'Open Brief \u2192';
+            }
+        }
+        node.addEventListener('mouseenter', update);
+        node.addEventListener('click', update);
+    });
+})();
+</script>
+{% endblock %}
