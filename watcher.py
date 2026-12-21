@@ -354,6 +354,42 @@ def check_due_watched_urls(*, db_path: str = "", limit: int = 10) -> Dict[str, i
     return {"checked": checked, "changed": changed_count}
 
 
+DEFAULT_OFFICIAL_WATCHES = (
+    ("https://www.wto.org/english/news_e/news_e.htm", "WTO Latest Official News & Trade Notices"),
+    ("https://www.federalreserve.gov/newsevents/pressreleases.htm", "US Federal Reserve Press Releases"),
+    ("https://www.ecb.europa.eu/press/pr/html/index.en.html", "European Central Bank Press Releases"),
+    ("https://ofac.treasury.gov/recent-actions", "US Treasury OFAC Recent Sanctions Actions"),
+)
+
+
+def seed_default_watches(*, db_path: str = "") -> int:
+    """Seeds default public official pages once when watched_urls is empty."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    try:
+        existing = int(conn.execute("SELECT COUNT(*) FROM watched_urls").fetchone()[0])
+    finally:
+        conn.close()
+    if existing > 0:
+        return 0
+
+    added = 0
+    for url, label in DEFAULT_OFFICIAL_WATCHES:
+        try:
+            register_watch(
+                url=url,
+                subscriber_raw="meridian:system",
+                channel="web",
+                destination="",
+                label=label,
+                db_path=db_path,
+            )
+            added += 1
+        except Exception:
+            continue
+    return added
+
+
 def list_public_watched_urls(*, db_path: str = "", limit: int = 30) -> List[Dict[str, Any]]:
     """
     Returns public metadata + latest diff for monitored official URLs.

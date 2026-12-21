@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Meridian — Independent Geopolitical Intelligence &amp; Data Briefs{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Auditable geopolitical intelligence briefs with live official data charts, verified verbatim quotes, 3-horizon impact matrices, and live official URL diff watching.{% endblock %}">
+    <meta property="og:site_name" content="Meridian">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ self.title() }}">
+    <meta property="og:description" content="{{ self.meta_description() }}">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="{{ self.title() }}">
+    <meta name="twitter:description" content="{{ self.meta_description() }}">
+    <link rel="alternate" type="application/rss+xml" title="Meridian Geopolitical Briefs RSS" href="/rss.xml">
+    <link rel="alternate" type="application/feed+json" title="Meridian Geopolitical Briefs JSON" href="/feed.json">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
@@ -70,6 +79,8 @@
             <span>{{ stats.dossiers }} briefs · {{ stats.facts }} official facts · {{ stats.watched_urls }} watched URLs</span>
             <a href="/methodology" style="text-decoration:underline;">Methodology</a>
             <a href="/watcher" style="text-decoration:underline;">URL Watcher</a>
+            <a href="/rss.xml" style="text-decoration:underline;">RSS</a>
+            <a href="/feed.json" style="text-decoration:underline;">JSON Feed</a>
             <a href="/health" style="text-decoration:underline;">Health</a>
         </span>
     </div>

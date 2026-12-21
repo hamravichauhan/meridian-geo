@@ -84,11 +84,13 @@ PILLARS: Dict[str, Dict[str, object]] = {
         "label": "Defense, Treaties & Regional Flashpoints",
         "short": "Defense & Flashpoints",
         "keywords": (
-            "defense", "defence", "military", "nato", "quad", "aukus", "treaty",
+            "defense", "defence", "defence production", "defense production",
+            "defence minister", "defense minister", "military", "nato", "quad", "aukus", "treaty",
             "missile", "navy", "naval", "airspace", "border", "ceasefire", "conflict",
             "troops", "deployment", "south china sea", "taiwan strait", "indo-pacific",
             "ladakh", "arunachal", "ukraine", "gaza", "iran", "north korea",
-            "security pact", "arms deal", "submarine", "fighter jet", "un security council",
+            "security pact", "arms deal", "arms transfer", "submarine", "fighter jet",
+            "un security council", "joint military", "defense pact", "defence pact",
         ),
     },
 }

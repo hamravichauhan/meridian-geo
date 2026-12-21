@@ -72,7 +72,7 @@ class MeridianWorker:
         *,
         skip_harvest: bool = False,
         skip_facts: bool = False,
-        max_dossiers_per_cycle: int = 6,
+        max_dossiers_per_cycle: int = 12,
     ) -> Dict[str, Any]:
         """Executes one serialized harvest -> cluster -> enrich -> synthesize -> watch cycle."""
         init_db(self.db_path)
@@ -89,7 +89,8 @@ class MeridianWorker:
 
         stats["cluster"] = clusterer.cluster_articles_into_dossiers(db_path=self.db_path)
 
-        # Pick active dossiers needing fact enrichment or synthesis
+        # Prioritize active dossiers that have NOT been enriched with facts yet,
+        # ordered by multi-source corroboration and recency.
         conn = get_db_connection(self.db_path)
         try:
             d_ids: List[int] = [
@@ -98,8 +99,13 @@ class MeridianWorker:
                     """
                     SELECT d.id
                     FROM dossiers d
+                    LEFT JOIN dossier_facts f ON f.dossier_id = d.id
                     WHERE d.status = 'active'
-                    ORDER BY d.updated_at DESC
+                    GROUP BY d.id
+                    ORDER BY (CASE WHEN COUNT(f.id) = 0 THEN 0 ELSE 1 END) ASC,
+                             d.source_count DESC,
+                             d.event_date DESC,
+                             d.id DESC
                     LIMIT ?
                     """,
                     (max_dossiers_per_cycle,),
@@ -117,9 +123,12 @@ class MeridianWorker:
             if s_res.get("status") == "ok":
                 stats["synthesized"] += 1
 
-        # Optional Phase 4 URL Watcher hook
+        # Optional Phase 4 URL Watcher hook (seed defaults once when not testing)
         try:
+            import os as _os
             import watcher  # type: ignore[import-not-found]
+            if _os.getenv("MERIDIAN_TESTING", "").strip() != "1" and hasattr(watcher, "seed_default_watches"):
+                watcher.seed_default_watches(db_path=self.db_path)
             if hasattr(watcher, "check_due_watched_urls"):
                 w_res = watcher.check_due_watched_urls(db_path=self.db_path, limit=10)
                 stats["watches_checked"] = int(w_res.get("checked", 0))

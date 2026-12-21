@@ -12,6 +12,7 @@ Guardrails enforced:
 """
 
 import csv
+import html as _html
 import inspect
 import io
 import json
@@ -193,12 +194,28 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
         try:
             if pillar in _cfg.PILLARS:
                 rows = conn.execute(
-                    "SELECT * FROM dossiers WHERE status = 'active' AND pillar = ? ORDER BY event_date DESC, id DESC LIMIT ?",
+                    """
+                    SELECT d.*,
+                           (SELECT COUNT(*) FROM dossier_facts f WHERE f.dossier_id = d.id) AS _fc,
+                           (SELECT COUNT(*) FROM dossier_charts c WHERE c.dossier_id = d.id) AS _cc
+                    FROM dossiers d
+                    WHERE d.status = 'active' AND d.pillar = ?
+                    ORDER BY (_cc > 0) DESC, (_fc > 0) DESC, d.source_count DESC, d.event_date DESC, d.id DESC
+                    LIMIT ?
+                    """,
                     (pillar, limit),
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    "SELECT * FROM dossiers WHERE status = 'active' ORDER BY event_date DESC, id DESC LIMIT ?",
+                    """
+                    SELECT d.*,
+                           (SELECT COUNT(*) FROM dossier_facts f WHERE f.dossier_id = d.id) AS _fc,
+                           (SELECT COUNT(*) FROM dossier_charts c WHERE c.dossier_id = d.id) AS _cc
+                    FROM dossiers d
+                    WHERE d.status = 'active'
+                    ORDER BY (_cc > 0) DESC, (_fc > 0) DESC, d.source_count DESC, d.event_date DESC, d.id DESC
+                    LIMIT ?
+                    """,
                     (limit,),
                 ).fetchall()
             raw_rows = [dict(r) for r in rows]
@@ -213,8 +230,8 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
         out: List[Dict[str, Any]] = []
         for r in raw_rows:
             did = int(r["id"])
-            fc = int(conn.execute("SELECT COUNT(*) FROM dossier_facts WHERE dossier_id = ?", (did,)).fetchone()[0])
-            cc = int(conn.execute("SELECT COUNT(*) FROM dossier_charts WHERE dossier_id = ?", (did,)).fetchone()[0])
+            fc = int(r["_fc"]) if "_fc" in r else int(conn.execute("SELECT COUNT(*) FROM dossier_facts WHERE dossier_id = ?", (did,)).fetchone()[0])
+            cc = int(r["_cc"]) if "_cc" in r else int(conn.execute("SELECT COUNT(*) FROM dossier_charts WHERE dossier_id = ?", (did,)).fetchone()[0])
             out.append({
                 "id": did,
                 "slug": str(r["slug"]),
@@ -476,6 +493,59 @@ def health_endpoint():
 @app.get("/api/v1/dossiers")
 def api_list_dossiers(pillar: str = Query(default=""), q: str = Query(default=""), limit: int = Query(default=20, ge=1, le=100)):
     return {"dossiers": _load_dossiers_list(pillar=pillar, q=q, limit=limit)}
+
+
+@app.get("/rss.xml")
+def rss_feed(request: Request):
+    base = str(request.base_url).rstrip("/")
+    items = _load_dossiers_list(limit=25)
+    parts = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0"><channel>',
+        "<title>Meridian — Geopolitical Intelligence &amp; Data Briefs</title>",
+        f"<link>{_html.escape(base)}</link>",
+        "<description>Auditable geopolitical intelligence briefs backed by official API datasets and Number/Quote Lock.</description>",
+    ]
+    for d in items:
+        link = f"{base}/brief/{d['slug']}"
+        desc = " ".join(d.get("bullets") or [])[:400]
+        parts.append(
+            "<item>"
+            f"<title>{_html.escape(d['title'])}</title>"
+            f"<link>{_html.escape(link)}</link>"
+            f"<guid>{_html.escape(link)}</guid>"
+            f"<category>{_html.escape(d['pillar'])}</category>"
+            f"<description>{_html.escape(desc)}</description>"
+            "</item>"
+        )
+    parts.append("</channel></rss>")
+    return Response(content="\n".join(parts), media_type="application/rss+xml; charset=utf-8")
+
+
+@app.get("/feed.json")
+def json_feed(request: Request):
+    base = str(request.base_url).rstrip("/")
+    items = _load_dossiers_list(limit=25)
+    return JSONResponse(
+        {
+            "version": "https://jsonfeed.org/version/1.1",
+            "title": "Meridian — Geopolitical Intelligence & Data Briefs",
+            "home_page_url": base,
+            "feed_url": f"{base}/feed.json",
+            "items": [
+                {
+                    "id": f"{base}/brief/{d['slug']}",
+                    "url": f"{base}/brief/{d['slug']}",
+                    "title": d["title"],
+                    "summary": " ".join(d.get("bullets") or [])[:400],
+                    "date_published": d["event_date"],
+                    "tags": [d["pillar"], d["region"]] + list(d.get("countries") or []),
+                }
+                for d in items
+            ],
+        },
+        media_type="application/feed+json",
+    )
 
 
 @app.get("/api/v1/charts/{chart_id}.json")

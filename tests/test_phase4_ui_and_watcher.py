@@ -259,6 +259,53 @@ class TestPhase4UIAndWatcher(unittest.TestCase):
                 )
             self.assertIn("Free limit reached", str(ctx.exception))
 
+    # ------------------------------------------------------------------
+    # 5. Enriched-First Ranking, RSS/JSON Feeds, Pillar Polish & Default Watches
+    # ------------------------------------------------------------------
+    def test_05_enriched_ranking_feeds_and_default_watches(self):
+        import harvester
+
+        # Defense phrase classification check
+        self.assertEqual(
+            harvester.classify_pillar("India, Egypt explore joint defence production and supply chain integration"),
+            "defense",
+        )
+
+        # Insert an unenriched newer dossier + an enriched older dossier -> enriched must rank #1
+        self._seed_full_dossier()
+        conn = db.get_db_connection(self.db_path)
+        try:
+            now = db.utc_now_iso()
+            conn.execute(
+                """
+                INSERT INTO dossiers (slug, title, pillar, event_date, status, created_at, updated_at)
+                VALUES ('unenriched-newer', 'Unenriched Newer Wire', 'trade', '2026-12-22', 'active', ?, ?)
+                """,
+                (now, now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        api_list = self.client.get("/api/v1/dossiers").json()["dossiers"]
+        self.assertEqual(api_list[0]["slug"], "us-india-tariff-2026-12-21")
+
+        rss = self.client.get("/rss.xml")
+        self.assertEqual(rss.status_code, 200)
+        self.assertIn("application/rss+xml", rss.headers.get("content-type", ""))
+        self.assertIn("us-india-tariff-2026-12-21", rss.text)
+
+        jf = self.client.get("/feed.json")
+        self.assertEqual(jf.status_code, 200)
+        self.assertEqual(jf.json()["version"], "https://jsonfeed.org/version/1.1")
+        self.assertGreaterEqual(len(jf.json()["items"]), 2)
+
+        with patch.object(db, "_ORIG_GETADDRINFO", return_value=[(2, 1, 6, "", ("93.184.216.34", 0))]):
+            seeded = watcher.seed_default_watches(db_path=self.db_path)
+            self.assertEqual(seeded, len(watcher.DEFAULT_OFFICIAL_WATCHES))
+            # Idempotent on second call
+            self.assertEqual(watcher.seed_default_watches(db_path=self.db_path), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
