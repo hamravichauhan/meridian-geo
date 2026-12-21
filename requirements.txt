@@ -1,0 +1,13 @@
+# Meridian — Core Dependencies ($0/mo HF 16GB CPU Space)
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.30.0,<1.0.0
+jinja2>=3.1.4,<4.0.0
+python-multipart>=0.0.9,<1.0.0
+requests>=2.32.0,<3.0.0
+feedparser>=6.0.11,<7.0.0
+beautifulsoup4>=4.12.3,<5.0.0
+openpyxl>=3.1.5,<4.0.0
+huggingface_hub>=0.25.0,<1.0.0
+httpx>=0.27.0,<1.0.0
+# Optional local LLM runtime (installed in HF Space Dockerfile; app runs deterministic fallback when absent):
+# llama-cpp-python>=0.3.0
