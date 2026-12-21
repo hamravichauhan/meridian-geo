@@ -553,6 +553,13 @@ if os.getenv("MERIDIAN_TESTING", "").strip() != "1" and (
         import inspect
         import gradio as gr  # type: ignore[import-not-found]
 
+        try:
+            import spaces  # type: ignore[import-not-found]
+            _gpu_decorator = spaces.GPU
+        except Exception:
+            def _gpu_decorator(fn):
+                return fn
+
         def _meridian_status_text() -> str:
             st = _global_stats()
             wk = _WORKER.health_snapshot()
@@ -564,11 +571,15 @@ if os.getenv("MERIDIAN_TESTING", "").strip() != "1" and (
                 f"LLM: {wk['llm'].get('status')}"
             )
 
+        @_gpu_decorator
+        def _meridian_gpu_status() -> str:
+            return _meridian_status_text()
+
         with gr.Blocks(title="Meridian Telemetry Console") as _gradio_console:
             gr.Markdown("## Meridian — Geopolitical Intelligence Engine")
             gr.Markdown("Main editorial portal is served at `/` and REST API at `/api/v1/*`.")
             _box = gr.Textbox(label="Engine Status", value=_meridian_status_text, lines=4)
-            gr.Button("Refresh").click(fn=_meridian_status_text, outputs=_box)
+            gr.Button("Refresh").click(fn=_meridian_gpu_status, outputs=_box)
 
         _mount_kwargs: Dict[str, Any] = {"path": "/gradio"}
         if "ssr_mode" in inspect.signature(gr.mount_gradio_app).parameters:
