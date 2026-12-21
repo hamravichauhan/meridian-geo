@@ -345,6 +345,12 @@ def brief_detail_page(request: Request, slug: str):
             _format_chart_row(dict(r))
             for r in conn.execute("SELECT * FROM dossier_charts WHERE dossier_id = ? ORDER BY id ASC", (did,)).fetchall()
         ]
+        tier1_count = int(
+            conn.execute("SELECT COUNT(*) FROM articles WHERE dossier_id = ? AND source_tier = 1", (did,)).fetchone()[0]
+        )
+        stripped_count = int(
+            conn.execute("SELECT COUNT(*) FROM verification_audit WHERE dossier_id = ? AND passed = 0", (did,)).fetchone()[0]
+        )
     finally:
         conn.close()
 
@@ -360,6 +366,11 @@ def brief_detail_page(request: Request, slug: str):
     for ev in timeline:
         if isinstance(ev, dict):
             ev["safe_url"] = db.sanitize_http_url(ev.get("url", ""))
+
+    divergent_claims = _safe_json_loads(d.get("divergent_claims_json"), [])
+    for dc in divergent_claims:
+        if isinstance(dc, dict):
+            dc["safe_url"] = db.sanitize_http_url(dc.get("url", ""))
 
     impact = _safe_json_loads(d.get("impact_matrix_json"), {})
     impact_clean = {
@@ -380,13 +391,20 @@ def brief_detail_page(request: Request, slug: str):
         "title": str(d["title"]),
         "pillar": str(d["pillar"]),
         "region": str(d["region"]),
+        "regions": _safe_json_loads(d.get("regions_json"), []),
         "countries": _safe_json_loads(d.get("countries_json"), []),
         "event_date": str(d["event_date"]),
+        "impact_score": int(d.get("impact_score") or 0),
+        "source_count": int(d.get("source_count") or 1),
+        "tier1_count": tier1_count,
+        "stripped_count": stripped_count,
+        "cross_verified_at": str(d.get("cross_verified_at") or ""),
         "verification_status": str(d.get("verification_status", "verified")),
         "synthesis_mode": str(d.get("synthesis_mode", "deterministic")),
         "brief_bullets": _safe_json_loads(d.get("brief_bullets_json"), []),
         "confirmed": _safe_json_loads(d.get("confirmed_json"), []),
         "unverified": _safe_json_loads(d.get("unverified_json"), []),
+        "divergent_claims": divergent_claims,
         "quotes": quotes,
         "timeline": timeline,
         "impact_matrix": impact_clean,

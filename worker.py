@@ -89,32 +89,40 @@ class MeridianWorker:
 
         stats["cluster"] = clusterer.cluster_articles_into_dossiers(db_path=self.db_path)
 
-        # Prioritize active dossiers that have NOT been enriched with facts yet,
-        # ordered by multi-source corroboration and recency.
+        # Prioritize highest-impact active dossiers that haven't been enriched yet
         conn = get_db_connection(self.db_path)
         try:
-            d_ids: List[int] = [
-                int(r["id"])
-                for r in conn.execute(
-                    """
-                    SELECT d.id
-                    FROM dossiers d
-                    LEFT JOIN dossier_facts f ON f.dossier_id = d.id
-                    WHERE d.status = 'active'
-                    GROUP BY d.id
-                    ORDER BY (CASE WHEN COUNT(f.id) = 0 THEN 0 ELSE 1 END) ASC,
-                             d.source_count DESC,
-                             d.event_date DESC,
-                             d.id DESC
-                    LIMIT ?
-                    """,
-                    (max_dossiers_per_cycle,),
-                ).fetchall()
-            ]
+            d_rows = conn.execute(
+                """
+                SELECT d.id, d.impact_score, d.cross_verified_at
+                FROM dossiers d
+                LEFT JOIN dossier_facts f ON f.dossier_id = d.id
+                WHERE d.status = 'active'
+                GROUP BY d.id
+                ORDER BY (CASE WHEN COUNT(f.id) = 0 THEN 0 ELSE 1 END) ASC,
+                         d.impact_score DESC,
+                         d.source_count DESC,
+                         d.event_date DESC
+                LIMIT ?
+                """,
+                (max_dossiers_per_cycle,),
+            ).fetchall()
         finally:
             conn.close()
 
-        for did in d_ids:
+        stats["cross_verified"] = 0
+        for row in d_rows:
+            did = int(row["id"])
+            imp = int(row["impact_score"] or 0)
+            cv_at = str(row["cross_verified_at"] or "")
+            if not skip_harvest and imp >= 55 and not cv_at:
+                try:
+                    import crossverify
+                    cv_res = crossverify.cross_verify_dossier(did, db_path=self.db_path)
+                    if cv_res.get("status") == "ok":
+                        stats["cross_verified"] += 1
+                except Exception:
+                    pass
             if not skip_facts:
                 f_res = facts.enrich_dossier_facts_and_charts(did, db_path=self.db_path)
                 if f_res.get("facts_written", 0) > 0:

@@ -9,6 +9,7 @@ import json
 from typing import Any, Dict, List
 
 import config as _cfg
+from connectors.bis import fetch_bis_policy_rates
 from connectors.commodities import fetch_commodity_prices, fetch_fx_series
 from connectors.comtrade import fetch_bilateral_trade
 from connectors.imf import fetch_imf_indicator
@@ -224,6 +225,22 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
                 "series": fx["series"],
                 "dataset_name": fx["dataset_name"],
                 "source_url": fx["source_url"],
+            })
+
+    # Central bank policy rates (BIS) for sanctions/currency & macro briefs
+    if pillar in ("sanctions", "trade"):
+        bis = fetch_bis_policy_rates(countries[:3], db_path=db_path)
+        facts.extend(bis["facts"])
+        if bis["series"]:
+            charts.append({
+                "chart_key": "bis_policy_rates",
+                "title": bis.get("title", "Central Bank Policy Interest Rates"),
+                "subtitle": "Official monthly policy rates (BIS)",
+                "chart_type": "line",
+                "unit": "%",
+                "series": bis["series"],
+                "dataset_name": bis["dataset_name"],
+                "source_url": bis["source_url"],
             })
 
     # Deduplicate facts by (metric_name, period)

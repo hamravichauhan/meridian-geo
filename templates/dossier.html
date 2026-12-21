@@ -23,7 +23,15 @@
                 LOCK: {{ dossier.verification_status }} · {{ dossier.synthesis_mode }}
             </span>
         </div>
-        <h1 style="font-size:var(--text-2xl); margin-bottom:14px;">{{ dossier.title }}</h1>
+        <h1 style="font-size:var(--text-2xl); margin-bottom:10px;">{{ dossier.title }}</h1>
+
+        <div class="mono muted" style="font-size:12px; padding:8px 12px; background:var(--surface-subtle); border:1px solid var(--line); margin-bottom:14px; display:flex; flex-wrap:wrap; gap:10px;" aria-label="Verification receipt strip">
+            <span><strong style="color:var(--ink);">IMPACT {{ dossier.impact_score }}/100</strong></span>
+            <span>· {{ dossier.source_count }} SOURCE{% if dossier.source_count != 1 %}S{% endif %}</span>
+            {% if dossier.regions %}<span>· {{ dossier.regions | length }} REGION{% if dossier.regions | length != 1 %}S{% endif %} ({{ dossier.regions | join(' · ') }})</span>{% endif %}
+            <span>· {{ dossier.tier1_count }} TIER-1 OFFICIAL</span>
+            <span>· {{ dossier.stripped_count }} UNGROUNDED STRIPPED</span>
+        </div>
 
         <div class="lead-card">
             <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">4-BULLET NEUTRAL BRIEF (NUMBER &amp; QUOTE LOCKED)</div>
@@ -66,6 +74,31 @@
             </ul>
         </div>
     </section>
+
+    <!-- Divergent Official Claims (when regions contradict/dispute) -->
+    {% if dossier.divergent_claims %}
+    <section class="card" style="margin-bottom:28px; border-left:3px solid var(--partial);" aria-label="Divergent official claims">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h2 style="font-size:17px; margin:0;">Divergent Official Claims</h2>
+            <span class="tag developing">Disputed Across Regions</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+            {% for dc in dossier.divergent_claims %}
+            <div style="padding-top:6px; border-top:1px dashed var(--line); font-size:14.5px;">
+                <span class="tag">{{ dc.region }}</span>
+                <span class="mono muted" style="font-size:11.5px; margin-left:6px;">{{ dc.source }} ({{ dc.cue }})</span>
+                <div style="margin-top:4px;">
+                    {% if dc.safe_url %}
+                    <a href="{{ dc.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ dc.claim }}</a>
+                    {% else %}
+                    {{ dc.claim }}
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 
     <!-- Interactive Data Graphs -->
     {% if charts %}

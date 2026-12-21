@@ -208,7 +208,8 @@ class TestPhase2ConnectorsAndLock(unittest.TestCase):
         with patch("facts.fetch_bilateral_trade", return_value=mock_ct), \
              patch("facts.fetch_worldbank_indicator", return_value=empty_res), \
              patch("facts.fetch_imf_indicator", return_value=empty_res), \
-             patch("facts.fetch_fx_series", return_value=empty_res):
+             patch("facts.fetch_fx_series", return_value=empty_res), \
+             patch("facts.fetch_bis_policy_rates", return_value=empty_res):
             out = facts.enrich_dossier_facts_and_charts(did, db_path=self.db_path)
 
         self.assertEqual(out["facts_written"], 1)
