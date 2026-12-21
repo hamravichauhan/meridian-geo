@@ -1,18 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Live Official URL Watcher — Meridian{% endblock %}
+{% block title %}Official URL Watcher — Meridian{% endblock %}
 
 {% block content %}
-<section style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
-    <div class="mono muted" style="font-size:12px; letter-spacing:0.05em;">
-        SSRF-GUARDED · GLOBALLY DEDUPLICATED · LINE-BY-LINE DIFFS
-    </div>
-    <h1 style="font-size:var(--text-2xl); margin:8px 0 10px;">Live Official URL &amp; Notice Watcher</h1>
-    <p class="muted" style="margin:0; max-width:680px;">
-        Paste any public government notice, sanctions list, tariff schedule, or central bank policy URL. Meridian deduplicates URLs globally (1 scrape serves all subscribers) and alerts you with a clean text diff when it changes. Free: up to {{ max_watches }} active watches per user.
+<section style="border-bottom:1px solid var(--line); padding-bottom:18px; margin-bottom:22px;">
+    <h1 style="font-size:var(--text-2xl); margin:0 0 8px;">Official Page &amp; Notice Watcher</h1>
+    <p class="muted" style="margin:0; max-width:640px;">
+        Track any public government notice, sanctions list, tariff schedule, or central bank page and see a clean line-by-line diff whenever it updates. Free up to {{ max_watches }} active pages per user.
     </p>
 </section>
 
-<section class="lead-card" style="margin-bottom:28px;" aria-label="Watch a new official URL">
+<section class="lead-card" style="margin-bottom:26px;" aria-label="Watch an official URL">
     {% if message %}
     <div style="padding:10px 14px; margin-bottom:14px; border:1px solid var(--kept); color:var(--kept); font-size:14px;">
         {{ message }}
@@ -26,33 +23,32 @@
 
     <form method="post" action="/watcher/subscribe" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
         <div style="grid-column:1 / -1;">
-            <label for="watchUrl" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">PUBLIC OFFICIAL URL (HTTPS)</label>
-            <input id="watchUrl" type="url" name="url" required value="{{ prefill_url }}" placeholder="https://ustr.gov/issue-areas/..." style="width:100%;">
+            <label for="watchUrl" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">OFFICIAL PAGE URL (HTTPS)</label>
+            <input id="watchUrl" type="url" name="url" required value="{{ prefill_url }}" placeholder="https://www.wto.org/..." style="width:100%;">
         </div>
         <div>
-            <label for="watchLabel" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">SHORT LABEL</label>
-            <input id="watchLabel" type="text" name="label" value="{{ prefill_label }}" placeholder="USTR Tariff Notice" style="width:100%;">
+            <label for="watchLabel" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">PAGE NAME</label>
+            <input id="watchLabel" type="text" name="label" value="{{ prefill_label }}" placeholder="e.g. WTO Tariff Schedule" style="width:100%;">
         </div>
         <div>
-            <label for="watchChannel" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">ALERT CHANNEL</label>
+            <label for="watchChannel" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">HOW TO VIEW UPDATES</label>
             <select id="watchChannel" name="channel" style="width:100%;">
-                <option value="web">Web Diff Feed (No login)</option>
-                <option value="telegram">Telegram Chat ID (Private)</option>
-                <option value="email">Email (Private)</option>
+                <option value="web">Web Diff Feed</option>
+                <option value="telegram">Telegram Alert</option>
+                <option value="email">Email Alert</option>
             </select>
         </div>
-        <div>
-            <label for="watchDest" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">PRIVATE DESTINATION (OPTIONAL FOR WEB)</label>
-            <input id="watchDest" type="text" name="destination" placeholder="Telegram Chat ID or Email (kept private)" style="width:100%;">
+        <div id="watchDestWrap" style="display:none;">
+            <label for="watchDest" class="mono muted" style="font-size:11px; display:block; margin-bottom:4px;">TELEGRAM CHAT ID OR EMAIL (PRIVATE)</label>
+            <input id="watchDest" type="text" name="destination" placeholder="Kept strictly private" style="width:100%;">
         </div>
-        <div style="grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-            <span class="mono muted" style="font-size:11.5px;">Privacy guarantee: destinations are stored privately and never exposed on public pages or APIs.</span>
-            <button type="submit" class="btn primary">Start Watching URL</button>
+        <div style="grid-column:1 / -1; display:flex; align-items:center; justify-content:flex-end;">
+            <button type="submit" class="btn primary">Start Watching</button>
         </div>
     </form>
 </section>
 
-<section aria-label="Monitored official URLs">
+<section aria-label="Monitored official pages">
     <h2 style="font-size:var(--text-xl); margin-bottom:14px;">Monitored Official Pages ({{ watches | length }})</h2>
     <div style="display:flex; flex-direction:column; gap:14px;">
         {% for w in watches %}
@@ -63,22 +59,20 @@
                     <div class="mono muted" style="font-size:12px; margin-top:2px;">
                         {% if w.safe_url %}
                         <a href="{{ w.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ w.url }}</a>
-                        {% else %}
-                        {{ w.url }}
-                        {% endif %}
+                        {% else %}{{ w.url }}{% endif %}
                     </div>
                 </div>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    <span class="tag">{{ w.watcher_count }} watcher{% if w.watcher_count != 1 %}s{% endif %}</span>
-                    {% if w.latest_diff %}<span class="tag verified">CHANGED</span>{% else %}<span class="tag">MONITORING</span>{% endif %}
+                    <span class="tag">{{ w.watcher_count }} tracking</span>
+                    {% if w.latest_diff %}<span class="tag verified">UPDATED</span>{% else %}<span class="tag">MONITORING</span>{% endif %}
                 </div>
             </div>
             <div class="mono muted" style="font-size:11.5px; margin-top:8px;">
-                Last checked: {{ w.last_checked_at[:19] if w.last_checked_at else 'Queued' }}
-                {% if w.last_changed_at %} · Last diff: {{ w.last_changed_at[:19] }}{% endif %}
+                Checked: {{ w.last_checked_at[:16].replace('T', ' ') if w.last_checked_at else 'Scheduled' }} UTC
+                {% if w.last_changed_at %} · Changed: {{ w.last_changed_at[:16].replace('T', ' ') }} UTC{% endif %}
             </div>
             {% if w.diff_lines %}
-            <div class="diff-box" aria-label="Latest text diff">
+            <div class="diff-box" aria-label="Latest text changes">
                 {% for ln in w.diff_lines %}
                 <span class="{% if ln.startswith('+') %}diff-add{% elif ln.startswith('-') %}diff-del{% else %}diff-ctx{% endif %}">{{ ln }}</span>
                 {% endfor %}
@@ -86,8 +80,22 @@
             {% endif %}
         </article>
         {% else %}
-        <div class="card muted">No official URLs are being watched yet. Add any public ministry, sanctions, or tariff URL above.</div>
+        <div class="card muted">No official pages are being tracked yet. Paste any public government or policy URL above.</div>
         {% endfor %}
     </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var ch = document.getElementById('watchChannel');
+    var wrap = document.getElementById('watchDestWrap');
+    if (ch && wrap) {
+        function sync() { wrap.style.display = (ch.value === 'web') ? 'none' : 'block'; }
+        ch.addEventListener('change', sync);
+        sync();
+    }
+})();
+</script>
 {% endblock %}

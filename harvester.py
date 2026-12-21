@@ -37,9 +37,10 @@ _BOILERPLATE_PATTERNS = (
 _NOISE_TITLE_RE = re.compile(
     r"\b("
     r"travel\s+advice|foreign\s+travel\s+advice|weekly\s+calendar|media\s+advisory|"
+    r"remarks\s+by\s+president|press\s+conference\s+following|statement\s+by\s+president|"
     r"unconditionally\s+approves\s+.*\bacquisition\b|approves\s+acquisition\s+of|"
-    r"joint\s+control\s+of|horoscope|celebrity|box\s+office|cricket\s+score|football\s+match|"
-    r"weather\s+forecast|obituary"
+    r"commission\s+clears|joint\s+control\s+of|horoscope|celebrity|box\s+office|"
+    r"cricket\s+score|football\s+match|weather\s+forecast|obituary"
     r")\b",
     re.IGNORECASE,
 )

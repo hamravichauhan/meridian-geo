@@ -145,10 +145,10 @@ class TestPhase7CrossVerifyAndBIS(unittest.TestCase):
         self.assertEqual(res["divergent_count"], 1)
         self.assertGreaterEqual(res["impact_score"], 80)
 
-        # Verify Verification Receipt Strip & Divergent Claims render on /brief/{slug}
+        # Verify clean editorial provenance & Divergent Claims render on /brief/{slug}
         detail = self.client.get("/brief/us-china-chip-tariffs-2026")
         self.assertEqual(detail.status_code, 200)
-        self.assertIn("TIER-1 OFFICIAL", detail.text)
+        self.assertIn("official release", detail.text)
         self.assertIn("Divergent Official Claims", detail.text)
         self.assertIn("Beijing Rejects US Semiconductor Export Controls", detail.text)
 

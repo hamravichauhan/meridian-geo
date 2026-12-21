@@ -115,22 +115,29 @@ class TestPhase9UXAndAIAnalyst(unittest.TestCase):
         self.assertEqual(res2.status_code, 200)
         self.assertTrue(res2.json()["cached"])
 
-    def test_03_scannable_ux_elements_render_cleanly(self):
+    def test_03_clean_user_facing_ui_no_dev_jargon(self):
         self._seed_brief()
 
         home = self.client.get("/")
         self.assertEqual(home.status_code, 200)
-        self.assertIn("Highest-Impact Event", home.text)
-        self.assertIn("84/100", home.text)
-        self.assertIn("impact-meter", home.text)
+        self.assertIn("IMPACT 84/100", home.text)
+        # Ensure internal dev jargon is removed from public UI
+        for forbidden in ("/health", "SSRF", "UNGROUNDED STRIPPED", "Qwen2.5-3B", "GLOBALLY DEDUPLICATED", "JSON Feed"):
+            self.assertNotIn(forbidden, home.text)
 
         detail = self.client.get("/brief/india-us-chips-2026")
         self.assertEqual(detail.status_code, 200)
-        self.assertIn("Ask Meridian AI Analyst", detail.text)
+        self.assertIn("Ask Meridian Analyst", detail.text)
         self.assertIn("30-Sec Plain English", detail.text)
-        self.assertIn("Corroboration: 25/25", detail.text)
         self.assertIn("horizon-immediate", detail.text)
         self.assertIn("horizon-structural", detail.text)
+        for forbidden in ("UNGROUNDED STRIPPED", "Qwen2.5-3B", "Corroboration:", "deterministic", "No verbatim primary quotes"):
+            self.assertNotIn(forbidden, detail.text)
+
+        wt = self.client.get("/watcher")
+        self.assertEqual(wt.status_code, 200)
+        for forbidden in ("SSRF-GUARDED", "GLOBALLY DEDUPLICATED", "/health"):
+            self.assertNotIn(forbidden, wt.text)
 
 
 if __name__ == "__main__":

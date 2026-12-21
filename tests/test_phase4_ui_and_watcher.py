@@ -150,7 +150,7 @@ class TestPhase4UIAndWatcher(unittest.TestCase):
         self.assertIn("Auditable Fact &amp; Number Sheet", detail.text)
         self.assertIn("data-label=\"Metric\"", detail.text)
         self.assertIn("$118.2B", detail.text)
-        self.assertIn("Data-Grounded Future Impact Matrix", detail.text)
+        self.assertIn("What Happens Next", detail.text)
         self.assertIn("Bilateral tariff stability is essential", detail.text)
 
         # 1-click CSV download

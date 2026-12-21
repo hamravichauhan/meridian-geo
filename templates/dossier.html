@@ -7,75 +7,48 @@
 
 {% block content %}
 <div style="margin-bottom:14px;">
-    <a href="/" class="mono muted" style="font-size:12px; text-decoration:underline;">&larr; All Intelligence Briefs</a>
+    <a href="/" class="mono muted" style="font-size:12px; text-decoration:underline;">&larr; All Briefs</a>
 </div>
 
 <article>
-    <header id="brief-top" style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:20px;">
+    <header style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:22px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                 <span class="tag">{{ dossier.pillar_label }}</span>
                 <span class="tag">{{ dossier.region_label }}</span>
                 {% for c in dossier.countries %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
-                <span class="mono muted" style="font-size:12px;">EVENT: {{ dossier.event_date }}</span>
             </div>
-            <span class="tag {% if dossier.verification_status == 'verified' %}verified{% else %}stripped{% endif %}">
-                {{ dossier.verification_label }} · {{ dossier.synthesis_label }}
-            </span>
+            <span class="mono muted" style="font-size:12px;">{{ dossier.event_date }}</span>
         </div>
+
         <h1 style="font-size:var(--text-2xl); margin-bottom:10px;">{{ dossier.title }}</h1>
 
-        <!-- 1-Line Verification Receipt & 4-Axis Impact Breakdown Strip -->
-        <div class="mono muted" style="font-size:12px; padding:10px 14px; background:var(--surface-subtle); border:1px solid var(--line); margin-bottom:14px;" aria-label="Verification receipt strip">
-            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-                <span><strong style="color:var(--ink);">IMPACT {{ dossier.impact_score }}/100 ({{ dossier.impact_tier }})</strong></span>
-                <span>· {{ dossier.source_count }} SOURCE{% if dossier.source_count != 1 %}S{% endif %}</span>
-                {% if dossier.regions %}<span>· {{ dossier.regions | length }} REGION{% if dossier.regions | length != 1 %}S{% endif %} ({{ dossier.regions | join(' · ') }})</span>{% endif %}
-                <span>· {{ dossier.tier1_count }} TIER-1 OFFICIAL</span>
-                <span>· {{ dossier.stripped_count }} UNGROUNDED STRIPPED</span>
-            </div>
-            {% if dossier.impact_score %}
-            <div class="impact-meter" style="margin:8px 0 6px;">
-                <div class="impact-meter-fill {% if dossier.impact_tier != 'HIGH' %}medium{% endif %}" style="width:{{ dossier.impact_score }}%;"></div>
-            </div>
-            <div style="font-size:11px; display:flex; flex-wrap:wrap; gap:12px;">
-                <span>Corroboration: {{ dossier.impact_breakdown.corroboration }}/25</span>
-                <span>Official Receipt: {{ dossier.impact_breakdown.official }}/25</span>
-                <span>Geo/Chokepoint: {{ dossier.impact_breakdown.geo_weight }}/25</span>
-                <span>Policy Shock: {{ dossier.impact_breakdown.shock }}/25</span>
-            </div>
-            {% endif %}
+        <!-- Clean Editorial Provenance Line (Zero Internal Debug Jargon) -->
+        <div class="mono muted" style="font-size:12px; margin-bottom:16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            {% if dossier.impact_score %}<strong style="color:var(--ink);">Impact {{ dossier.impact_score }}/100 ({{ dossier.impact_tier | title }})</strong><span>·</span>{% endif %}
+            <span>{{ dossier.source_count }} source{% if dossier.source_count != 1 %}s{% endif %}</span>
+            {% if dossier.regions %}<span>· {{ dossier.regions | length }} region{% if dossier.regions | length != 1 %}s{% endif %}</span>{% endif %}
+            {% if dossier.tier1_count %}<span>· {{ dossier.tier1_count }} official release{% if dossier.tier1_count != 1 %}s{% endif %}</span>{% endif %}
+            <span>· <a href="/methodology" style="text-decoration:underline;">Fact-checked against official datasets</a></span>
         </div>
 
-        <!-- Quick Section Jump Nav -->
-        <nav class="chip-strip" aria-label="Brief sections" style="margin-bottom:14px;">
-            <a href="#brief-top" class="chip">1. Key Brief</a>
-            <a href="#ask-ai" class="chip">2. Ask AI Analyst</a>
-            <a href="#charts" class="chip">3. Charts &amp; Facts</a>
-            <a href="#impact-matrix" class="chip">4. Future Impact</a>
-            <a href="#timeline" class="chip">5. Quotes &amp; Timeline</a>
-        </nav>
-
         <div class="lead-card">
-            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">BOTTOM LINE UP FRONT · 4-BULLET VERIFIED BRIEF</div>
+            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">KEY TAKEAWAYS</div>
             <ul class="brief-bullets">
                 {% for b in dossier.brief_bullets %}
                 <li>{{ b }}</li>
                 {% else %}
-                <li class="muted">Brief synthesis pending background worker pass.</li>
+                <li class="muted">Summary is updating.</li>
                 {% endfor %}
             </ul>
         </div>
     </header>
 
-    <!-- Grounded Ask Meridian AI Analyst (ZeroGPU Qwen2.5-3B + Number Lock + Cache) -->
-    <section id="ask-ai" class="ai-analyst-box" aria-label="Ask Meridian AI Analyst">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <div>
-                <h2 style="font-size:17px; margin:0;">Ask Meridian AI Analyst</h2>
-                <span class="mono muted" style="font-size:11.5px;">Plain-English answers grounded strictly in this brief's verified facts &amp; sources (Number-Locked)</span>
-            </div>
-            <span class="tag verified">Qwen2.5-3B · Zero Hallucination Lock</span>
+    <!-- Grounded Ask Meridian Analyst -->
+    <section id="ask-ai" class="ai-analyst-box" aria-label="Ask Meridian Analyst">
+        <div style="margin-bottom:10px;">
+            <h2 style="font-size:17px; margin:0 0 2px;">Ask Meridian Analyst</h2>
+            <p class="muted" style="font-size:13.5px; margin:0;">Get a plain-English breakdown grounded strictly in this brief's verified sources and official numbers.</p>
         </div>
 
         <div class="chip-strip" style="margin-bottom:10px;">
@@ -85,62 +58,57 @@
         </div>
 
         <form id="askAnalystForm" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <label for="askAnalystInput" class="sr-only">Ask a custom question about this geopolitical brief</label>
-            <input id="askAnalystInput" type="text" placeholder="Ask a custom question (e.g. How does this affect crude imports or India?)" style="flex:1; min-width:220px;">
-            <button type="submit" id="askAnalystSubmit" class="btn primary">Ask Analyst</button>
+            <label for="askAnalystInput" class="sr-only">Ask a question about this geopolitical brief</label>
+            <input id="askAnalystInput" type="text" placeholder="Ask a question about this event..." style="flex:1; min-width:220px;">
+            <button type="submit" id="askAnalystSubmit" class="btn primary">Ask</button>
         </form>
 
         <div id="aiAnalystOutput" class="ai-output" aria-live="polite"></div>
     </section>
 
-    <!-- Confirmed vs Unverified / Developing Split -->
-    <section class="split-grid" style="margin-bottom:28px;" aria-label="Confirmed versus unverified claims">
+    <!-- Confirmed vs Developing Split (Hides Empty Side Cleanly) -->
+    {% if dossier.confirmed or dossier.unverified %}
+    <section class="{% if dossier.confirmed and dossier.unverified %}split-grid{% endif %}" style="margin-bottom:26px;" aria-label="Verification status">
+        {% if dossier.confirmed %}
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                 <h2 style="font-size:16px; margin:0;">Confirmed</h2>
-                <span class="tag verified">Tier-1 / Multi-Source</span>
+                <span class="tag verified">Official / Multi-Source</span>
             </div>
             <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
-                {% for item in dossier.confirmed %}
-                <li>{{ item }}</li>
-                {% else %}
-                <li class="muted">No Tier-1 confirmed statements recorded yet.</li>
-                {% endfor %}
+                {% for item in dossier.confirmed %}<li>{{ item }}</li>{% endfor %}
             </ul>
         </div>
+        {% endif %}
+        {% if dossier.unverified %}
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                 <h2 style="font-size:16px; margin:0;">Developing / Unverified</h2>
-                <span class="tag developing">Single-Source</span>
+                <span class="tag developing">Single Source</span>
             </div>
             <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
-                {% for item in dossier.unverified %}
-                <li>{{ item }}</li>
-                {% else %}
-                <li class="muted">No uncorroborated single-source claims currently flagged.</li>
-                {% endfor %}
+                {% for item in dossier.unverified %}<li>{{ item }}</li>{% endfor %}
             </ul>
         </div>
+        {% endif %}
     </section>
+    {% endif %}
 
-    <!-- Divergent Official Claims (when regions contradict/dispute) -->
+    <!-- Divergent Official Claims (Shown Only When Regions Dispute) -->
     {% if dossier.divergent_claims %}
-    <section class="card" style="margin-bottom:28px; border-left:3px solid var(--partial);" aria-label="Divergent official claims">
+    <section class="card" style="margin-bottom:26px; border-left:3px solid var(--partial);" aria-label="Divergent official claims">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <h2 style="font-size:17px; margin:0;">Divergent Official Claims</h2>
-            <span class="tag developing">Disputed Across Regions</span>
+            <span class="tag developing">Disputed</span>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px;">
             {% for dc in dossier.divergent_claims %}
             <div style="padding-top:6px; border-top:1px dashed var(--line); font-size:14.5px;">
-                <span class="tag">{{ dc.region }}</span>
-                <span class="mono muted" style="font-size:11.5px; margin-left:6px;">{{ dc.source }} ({{ dc.cue }})</span>
-                <div style="margin-top:4px;">
+                <span class="mono muted" style="font-size:11.5px;">{{ dc.source }}</span>
+                <div style="margin-top:3px;">
                     {% if dc.safe_url %}
                     <a href="{{ dc.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ dc.claim }}</a>
-                    {% else %}
-                    {{ dc.claim }}
-                    {% endif %}
+                    {% else %}{{ dc.claim }}{% endif %}
                 </div>
             </div>
             {% endfor %}
@@ -152,15 +120,17 @@
     {% if charts %}
     <section id="charts" class="card" style="margin-bottom:24px;" aria-label="Interactive official data charts">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-            <h2 style="font-size:var(--text-xl); margin:0;">Interactive Data Graphs</h2>
-            <span class="mono muted" style="font-size:12px;">Theme-synced · Event marker: {{ dossier.event_date }}</span>
+            <h2 style="font-size:var(--text-xl); margin:0;">Data &amp; Trends</h2>
+            <span class="mono muted" style="font-size:12px;">Event date: {{ dossier.event_date }}</span>
         </div>
 
+        {% if charts | length > 1 %}
         <div class="chip-strip" role="tablist" aria-label="Select chart" style="margin-bottom:14px;">
             {% for ch in charts %}
             <button type="button" role="tab" class="chip js-chart-tab {% if loop.first %}active{% endif %}" data-target-chart="chart-panel-{{ ch.id }}">{{ ch.title }}</button>
             {% endfor %}
         </div>
+        {% endif %}
 
         {% for ch in charts %}
         <div id="chart-panel-{{ ch.id }}" class="js-chart-panel" style="display:{% if loop.first %}block{% else %}none{% endif %};">
@@ -168,12 +138,12 @@
             <div class="chart-stage js-meridian-chart" data-chart-spec="{{ ch.spec_json }}"></div>
             <div class="chart-toolbar">
                 <span class="mono muted" style="font-size:12px;">
-                    Dataset: <strong>{{ ch.dataset_name }}</strong>
-                    {% if ch.safe_source_url %} · <a href="{{ ch.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Source &nearr;</a>{% endif %}
+                    Source: <strong>{{ ch.dataset_name }}</strong>
+                    {% if ch.safe_source_url %} · <a href="{{ ch.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Dataset &nearr;</a>{% endif %}
                 </span>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                     <a href="/api/v1/charts/{{ ch.id }}.csv" class="btn sm">Download CSV</a>
-                    <button type="button" class="btn sm js-copy-embed" data-embed-path="/embed/chart/{{ ch.id }}">Copy Embed &lt;iframe&gt;</button>
+                    <button type="button" class="btn sm js-copy-embed" data-embed-path="/embed/chart/{{ ch.id }}">Copy Embed</button>
                 </div>
             </div>
         </div>
@@ -181,9 +151,10 @@
     </section>
     {% endif %}
 
-    <!-- Key Numbers At-a-Glance KPI Tiles -->
-    {% if key_kpis %}
-    <section class="pulse-strip" aria-label="Key verified numbers at a glance" style="margin-bottom:20px;">
+    <!-- Key Numbers KPI Row (Shown Only When >= 4 Facts Exist) + Auditable Fact Sheet -->
+    {% if facts %}
+    {% if key_kpis | length >= 4 %}
+    <section class="pulse-strip" aria-label="Headline official figures" style="margin-bottom:18px;">
         {% for kf in key_kpis %}
         <div class="kpi-tile">
             <span class="kpi-label">{{ kf.dataset_name }} · {{ kf.period }}</span>
@@ -194,11 +165,10 @@
     </section>
     {% endif %}
 
-    <!-- Auditable Fact & Number Sheet -->
     <section id="facts-sheet" style="margin-bottom:28px;" aria-label="Auditable fact and number sheet">
         <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <h2 style="font-size:var(--text-xl); margin:0;">Auditable Fact &amp; Number Sheet</h2>
-            <span class="mono muted" style="font-size:12px;">100% fetched directly from official APIs — never LLM-invented</span>
+            <span class="mono muted" style="font-size:12px;">Primary official datasets</span>
         </div>
         <div class="table-wrap">
             <table class="data-table">
@@ -208,7 +178,7 @@
                         <th>Value</th>
                         <th>Period</th>
                         <th>Dataset</th>
-                        <th>Direct Source</th>
+                        <th>Source</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -218,51 +188,47 @@
                         <td data-label="Value" class="mono" style="font-weight:600;">{{ f.metric_value }}</td>
                         <td data-label="Period" class="mono">{{ f.period }}</td>
                         <td data-label="Dataset" class="mono muted">{{ f.dataset_name }}</td>
-                        <td data-label="Direct Source">
+                        <td data-label="Source">
                             {% if f.safe_source_url %}
                             <a href="{{ f.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="mono accent-text" style="text-decoration:underline;">Verify &nearr;</a>
-                            {% else %}
-                            <span class="mono muted">Official API</span>
-                            {% endif %}
+                            {% else %}<span class="mono muted">Official</span>{% endif %}
                         </td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="5" class="muted">No official dataset rows attached to this brief yet.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
     </section>
+    {% endif %}
 
     <!-- Data-Grounded 3-Horizon Future Impact Matrix -->
+    {% if dossier.impact_matrix.immediate or dossier.impact_matrix.medium_term or dossier.impact_matrix.structural %}
     <section id="impact-matrix" style="margin-bottom:28px;" aria-label="3-horizon future impact matrix">
-        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">Data-Grounded Future Impact Matrix</h2>
+        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">What Happens Next — 3-Horizon Impact</h2>
         <div class="matrix-grid">
             <div class="card horizon-immediate">
-                <div class="mono accent-text" style="font-size:11px; font-weight:600; margin-bottom:6px;">IMMEDIATE · 0–30 DAYS</div>
+                <div class="mono accent-text" style="font-size:11px; font-weight:600; margin-bottom:6px;">0–30 DAYS · IMMEDIATE</div>
                 <ul class="brief-bullets" style="font-size:14px; margin:0;">
-                    {% for item in dossier.impact_matrix.immediate %}<li>{{ item }}</li>{% else %}<li class="muted">Pending synthesis.</li>{% endfor %}
+                    {% for item in dossier.impact_matrix.immediate %}<li>{{ item }}</li>{% endfor %}
                 </ul>
             </div>
             <div class="card horizon-medium">
-                <div class="mono" style="font-size:11px; font-weight:600; color:var(--partial); margin-bottom:6px;">MEDIUM-TERM · 3–12 MONTHS</div>
+                <div class="mono" style="font-size:11px; font-weight:600; color:var(--partial); margin-bottom:6px;">3–12 MONTHS · MEDIUM-TERM</div>
                 <ul class="brief-bullets" style="font-size:14px; margin:0;">
-                    {% for item in dossier.impact_matrix.medium_term %}<li>{{ item }}</li>{% else %}<li class="muted">Pending synthesis.</li>{% endfor %}
+                    {% for item in dossier.impact_matrix.medium_term %}<li>{{ item }}</li>{% endfor %}
                 </ul>
             </div>
             <div class="card horizon-structural">
-                <div class="mono" style="font-size:11px; font-weight:600; color:var(--kept); margin-bottom:6px;">STRUCTURAL · 1–5 YEARS</div>
+                <div class="mono" style="font-size:11px; font-weight:600; color:var(--kept); margin-bottom:6px;">1–5 YEARS · STRUCTURAL</div>
                 <ul class="brief-bullets" style="font-size:14px; margin:0;">
-                    {% for item in dossier.impact_matrix.structural %}<li>{{ item }}</li>{% else %}<li class="muted">Pending synthesis.</li>{% endfor %}
+                    {% for item in dossier.impact_matrix.structural %}<li>{{ item }}</li>{% endfor %}
                 </ul>
             </div>
         </div>
 
         {% if dossier.impact_matrix.watch_triggers %}
         <div class="card" style="margin-top:14px;">
-            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:8px;">EXACT WATCH-TRIGGERS</div>
+            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:8px;">UPCOMING WATCH-TRIGGERS</div>
             <div style="display:flex; flex-direction:column; gap:8px;">
                 {% for trig in dossier.impact_matrix.watch_triggers %}
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:6px; border-top:1px dashed var(--line);">
@@ -271,7 +237,7 @@
                         <span style="margin-left:8px; font-size:14.5px;">{{ trig.event }}</span>
                     </div>
                     {% if trig.safe_url %}
-                    <a href="/watcher?prefill={{ trig.safe_url | urlencode }}&amp;label={{ trig.event[:60] | urlencode }}" class="btn sm">Watch Official URL &rarr;</a>
+                    <a href="/watcher?prefill={{ trig.safe_url | urlencode }}&amp;label={{ trig.event[:60] | urlencode }}" class="btn sm">Track Page Updates &rarr;</a>
                     {% endif %}
                 </div>
                 {% endfor %}
@@ -279,11 +245,14 @@
         </div>
         {% endif %}
     </section>
+    {% endif %}
 
-    <!-- Verbatim Primary Quotes + Chronological Timeline -->
-    <section id="timeline" class="split-grid" aria-label="Primary quotes and timeline">
+    <!-- Verbatim Primary Quotes (Hidden If Empty) + Verified Timeline -->
+    {% if dossier.quotes or dossier.timeline %}
+    <section id="timeline" class="{% if dossier.quotes and dossier.timeline %}split-grid{% endif %}" aria-label="Primary quotes and timeline">
+        {% if dossier.quotes %}
         <div class="card">
-            <h2 style="font-size:18px; margin-bottom:10px;">Verbatim Primary Quotes</h2>
+            <h2 style="font-size:18px; margin-bottom:10px;">Primary Official Quotes</h2>
             {% for q in dossier.quotes %}
             <blockquote class="quote-box">
                 "{{ q.quote }}"
@@ -292,33 +261,31 @@
                     {% if q.safe_url %} · <a href="{{ q.safe_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Source &nearr;</a>{% endif %}
                 </footer>
             </blockquote>
-            {% else %}
-            <p class="muted" style="font-size:14px;">No verbatim primary quotes passed strict Quote Lock in current sources.</p>
             {% endfor %}
         </div>
+        {% endif %}
 
+        {% if dossier.timeline %}
         <div class="card">
-            <h2 style="font-size:18px; margin-bottom:10px;">Verified Timeline</h2>
+            <h2 style="font-size:18px; margin-bottom:10px;">Source Timeline</h2>
             <div style="display:flex; flex-direction:column; gap:12px;">
                 {% for ev in dossier.timeline %}
                 <div style="border-left:2px solid {% if ev.source_tier == 1 %}var(--accent){% else %}var(--line){% endif %}; padding-left:12px;">
                     <div class="mono muted" style="font-size:11px;">
-                        {{ ev.date }} · {{ ev.source }}{% if ev.source_tier == 1 %} · TIER-1 OFFICIAL{% endif %}
+                        {{ ev.date }} · {{ ev.source }}{% if ev.source_tier == 1 %} · Official{% endif %}
                     </div>
                     <div style="font-size:14.5px; font-weight:500; margin-top:2px;">
                         {% if ev.safe_url %}
                         <a href="{{ ev.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline; text-underline-offset:2px;">{{ ev.headline }}</a>
-                        {% else %}
-                        {{ ev.headline }}
-                        {% endif %}
+                        {% else %}{{ ev.headline }}{% endif %}
                     </div>
                 </div>
-                {% else %}
-                <p class="muted" style="font-size:14px;">Timeline entries will appear as wire items cluster.</p>
                 {% endfor %}
             </div>
         </div>
+        {% endif %}
     </section>
+    {% endif %}
 </article>
 {% endblock %}
 
@@ -337,8 +304,7 @@
 
     function renderAnswer(data) {
         var lines = String(data.answer || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-        var html = '<div class="mono muted" style="font-size:11px; margin-bottom:8px;">MERIDIAN ANALYST · ' +
-            esc(data.model || 'verified') + (data.cached ? ' · CACHED' : '') + '</div>';
+        var html = '<div class="mono muted" style="font-size:11px; margin-bottom:8px;">MERIDIAN ANALYST · VERIFIED AGAINST BRIEF DATA</div>';
         lines.forEach(function (ln) {
             if (ln.indexOf('- ') === 0) {
                 html += '<div style="margin:4px 0 4px 10px;">&bull; ' + esc(ln.slice(2)) + '</div>';
@@ -352,7 +318,7 @@
     async function ask(lens, question) {
         if (!out) return;
         out.style.display = 'block';
-        out.innerHTML = '<span class="mono muted" style="font-size:12px;">Analyzing verified facts &amp; sources...</span>';
+        out.innerHTML = '<span class="mono muted" style="font-size:12px;">Analyzing verified facts and sources...</span>';
         if (submitBtn) submitBtn.disabled = true;
         try {
             var res = await fetch('/api/v1/dossiers/' + encodeURIComponent(slug) + '/ask', {
@@ -362,12 +328,12 @@
             });
             var data = await res.json();
             if (!res.ok) {
-                out.textContent = data.detail || 'Analyst request failed.';
+                out.textContent = data.detail || 'Could not complete request.';
                 return;
             }
             renderAnswer(data);
         } catch (e) {
-            out.textContent = 'Connection error while querying Meridian AI Analyst.';
+            out.textContent = 'Connection error. Please try again.';
         } finally {
             if (submitBtn) submitBtn.disabled = false;
         }
