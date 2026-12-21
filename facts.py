@@ -1,14 +1,16 @@
 """
-Meridian — Auditable Fact & Number Sheet + Pre-Computed Chart Series Builder.
+Meridian — Story-Adaptive Auditable Fact & Chart Builder.
 
-Orchestrates free official API connectors per dossier pillar and persists
-100% API-sourced facts (`dossier_facts`) and theme-ready chart series (`dossier_charts`).
+Selects the exact best official API datasets and chart order for EACH specific
+geopolitical story (using `visuals.detect_story_topics`), capped at 3 high-relevance
+charts per brief with zero forced irrelevant graphs on pure diplomatic stories.
 """
 
 import json
 from typing import Any, Dict, List
 
 import config as _cfg
+import visuals
 from connectors.bis import fetch_bis_policy_rates
 from connectors.commodities import fetch_commodity_prices, fetch_fx_series
 from connectors.comtrade import fetch_bilateral_trade
@@ -76,101 +78,200 @@ def _upsert_chart(
     )
 
 
+def _build_country_comparison_bar(series_list: List[Dict[str, Any]], metric_label: str) -> List[Dict[str, Any]]:
+    """Converts multi-country time series into a latest-year side-by-side comparison bar series."""
+    pts = []
+    for s in series_list:
+        s_pts = s.get("points") or []
+        if s_pts:
+            pts.append({"x": str(s.get("name", "")), "y": s_pts[-1]["y"]})
+    if len(pts) < 2:
+        return []
+    return [{"name": metric_label, "points": pts}]
+
+
 def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Dict[str, int]:
     """
-    Fetches official pillar-appropriate datasets for a dossier and replaces its
-    `dossier_facts` and `dossier_charts` rows atomically.
+    Story-adaptive enrichment: detects exact topic of the brief's headline/sources,
+    fetches the most directly relevant official datasets first, caps at 3 crisp charts,
+    and avoids forcing irrelevant charts on pure diplomatic briefs.
     """
     init_db(db_path)
     conn = get_db_connection(db_path)
     try:
         row = conn.execute(
-            "SELECT id, pillar, countries_json, event_date FROM dossiers WHERE id = ? LIMIT 1",
+            "SELECT id, title, pillar, countries_json, event_date FROM dossiers WHERE id = ? LIMIT 1",
             (dossier_id,),
         ).fetchone()
+        arts = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT title, summary FROM articles WHERE dossier_id = ? LIMIT 6",
+                (dossier_id,),
+            ).fetchall()
+        ]
     finally:
         conn.close()
 
     if not row:
         return {"facts_written": 0, "charts_written": 0}
 
+    title = str(row["title"] or "")
     pillar = str(row["pillar"])
     event_date = str(row["event_date"] or "")[:10]
+    summary_blob = " ".join(str(a.get("summary") or "") for a in arts[:3])
     try:
         countries = [str(c).upper() for c in json.loads(str(row["countries_json"] or "[]")) if c]
     except Exception:
         countries = []
-    if not countries:
-        countries = ["USA", "IND", "CHN"]
 
+    topics = visuals.detect_story_topics(title, summary_blob, pillar=pillar)
     facts: List[Dict[str, Any]] = []
     charts: List[Dict[str, Any]] = []
+    added_keys = set()
 
-    # 1. Pillar-specific primary connectors
-    if pillar == "trade":
-        if len(countries) >= 2:
-            ct = fetch_bilateral_trade(countries[0], countries[1], db_path=db_path)
-            facts.extend(ct["facts"])
-            if ct["series"]:
-                charts.append({
+    def _add_chart(ch: Dict[str, Any]) -> None:
+        if len(charts) >= 3 or not ch.get("series"):
+            return
+        ck = ch["chart_key"]
+        if ck not in added_keys:
+            added_keys.add(ck)
+            charts.append(ch)
+
+    # Pure diplomatic story with <2 countries -> no forced irrelevant chart!
+    if topics == ["pure_diplomacy"] and len(countries) < 2:
+        now_iso = utc_now_iso()
+        conn = get_db_connection(db_path)
+        try:
+            conn.execute("DELETE FROM dossier_facts WHERE dossier_id = ?", (dossier_id,))
+            conn.execute("DELETE FROM dossier_charts WHERE dossier_id = ?", (dossier_id,))
+            conn.commit()
+        finally:
+            conn.close()
+        return {"facts_written": 0, "charts_written": 0}
+
+    target_countries = countries[:3] if countries else ["USA", "IND", "CHN"]
+
+    # Fetch datasets in EXACT priority order of the story's detected topics
+    for topic in topics[:2]:
+        if topic == "oil":
+            comm = fetch_commodity_prices(("CRUDE_BRENT", "CRUDE_WTI"), months=60, db_path=db_path)
+            facts.extend(comm["facts"])
+            _add_chart({
+                "chart_key": "crude_oil_5y",
+                "title": "Brent & WTI Crude Oil (5-Year Monthly)",
+                "subtitle": "World Bank Commodity Markets official spot prices",
+                "chart_type": "line",
+                "unit": "USD/bbl",
+                "series": comm["series"],
+                "dataset_name": comm["dataset_name"],
+                "source_url": comm["source_url"],
+            })
+            wb_en = fetch_worldbank_indicator(target_countries, "EG.IMP.CONS.ZS", db_path=db_path)
+            facts.extend(wb_en["facts"])
+            comp = _build_country_comparison_bar(wb_en["series"], "Net Energy Imports (% of Use)")
+            _add_chart({
+                "chart_key": "energy_import_dep",
+                "title": "Net Energy Import Dependency Comparison",
+                "subtitle": "Positive values indicate net energy importers (% of energy use)",
+                "chart_type": "bar",
+                "unit": "%",
+                "series": comp or wb_en["series"],
+                "dataset_name": wb_en["dataset_name"],
+                "source_url": wb_en["source_url"],
+            })
+
+        elif topic == "lng":
+            comm = fetch_commodity_prices(("NGAS_EUR", "NGAS_JP"), months=60, db_path=db_path)
+            facts.extend(comm["facts"])
+            _add_chart({
+                "chart_key": "lng_natgas_5y",
+                "title": "European Natural Gas vs. Japan LNG (5-Year)",
+                "subtitle": "World Bank Pink Sheet monthly benchmarks",
+                "chart_type": "line",
+                "unit": "USD/mmbtu",
+                "series": comm["series"],
+                "dataset_name": comm["dataset_name"],
+                "source_url": comm["source_url"],
+            })
+
+        elif topic in ("gold", "copper", "wheat"):
+            code_map = {"gold": ("GOLD", "Gold Spot Price (5-Year)", "USD/troy oz"),
+                        "copper": ("COPPER", "Copper Spot Price (5-Year)", "USD/mt"),
+                        "wheat": ("WHEAT_US_HRW", "Global Wheat Price Benchmark (5-Year)", "USD/mt")}
+            c_code, c_title, c_unit = code_map[topic]
+            comm = fetch_commodity_prices((c_code,), months=60, db_path=db_path)
+            facts.extend(comm["facts"])
+            _add_chart({
+                "chart_key": f"commodity_{topic}_5y",
+                "title": c_title,
+                "subtitle": "World Bank Commodity Markets official monthly series",
+                "chart_type": "area",
+                "unit": c_unit,
+                "series": comm["series"],
+                "dataset_name": comm["dataset_name"],
+                "source_url": comm["source_url"],
+            })
+
+        elif topic == "bilateral_trade":
+            if len(target_countries) >= 2:
+                ct = fetch_bilateral_trade(target_countries[0], target_countries[1], db_path=db_path)
+                facts.extend(ct["facts"])
+                _add_chart({
                     "chart_key": "bilateral_trade",
                     "title": ct.get("title", "Bilateral Merchandise Trade"),
-                    "subtitle": "Annual official goods trade (USD Billions)",
+                    "subtitle": "Annual official exports & imports (USD Billions)",
                     "chart_type": "bar",
                     "unit": ct.get("unit", "USD Billions"),
                     "series": ct["series"],
                     "dataset_name": ct["dataset_name"],
                     "source_url": ct["source_url"],
                 })
-        wb_trade = fetch_worldbank_indicator(countries[:3], "NE.TRD.GNFS.ZS", db_path=db_path)
-        facts.extend(wb_trade["facts"])
-        if wb_trade["series"]:
-            charts.append({
+            wb_tr = fetch_worldbank_indicator(target_countries, "NE.TRD.GNFS.ZS", db_path=db_path)
+            facts.extend(wb_tr["facts"])
+            _add_chart({
                 "chart_key": "trade_pct_gdp",
                 "title": "Trade Openness (% of GDP)",
-                "subtitle": "Merchandise + services trade share of GDP",
+                "subtitle": "Goods & services trade exposure relative to GDP",
                 "chart_type": "line",
                 "unit": "%",
-                "series": wb_trade["series"],
-                "dataset_name": wb_trade["dataset_name"],
-                "source_url": wb_trade["source_url"],
+                "series": wb_tr["series"],
+                "dataset_name": wb_tr["dataset_name"],
+                "source_url": wb_tr["source_url"],
             })
 
-    elif pillar == "energy":
-        comm = fetch_commodity_prices(("CRUDE_BRENT", "NGAS_EUR"), months=60, db_path=db_path)
-        facts.extend(comm["facts"])
-        if comm["series"]:
-            charts.append({
-                "chart_key": "energy_commodities_5y",
-                "title": "Brent Crude & EU Natural Gas (5-Year Monthly)",
-                "subtitle": "World Bank Pink Sheet official spot prices",
+        elif topic == "rates_inflation":
+            bis = fetch_bis_policy_rates(target_countries, db_path=db_path)
+            facts.extend(bis["facts"])
+            _add_chart({
+                "chart_key": "bis_policy_rates",
+                "title": "Central Bank Policy Interest Rates (5-Year)",
+                "subtitle": "Official monthly policy rates (BIS)",
                 "chart_type": "line",
-                "unit": comm.get("unit", "USD"),
-                "series": comm["series"],
-                "dataset_name": comm["dataset_name"],
-                "source_url": comm["source_url"],
-            })
-        wb_en = fetch_worldbank_indicator(countries[:3], "EG.IMP.CONS.ZS", db_path=db_path)
-        facts.extend(wb_en["facts"])
-        if wb_en["series"]:
-            charts.append({
-                "chart_key": "energy_import_dep",
-                "title": "Net Energy Import Dependency (% of Energy Use)",
-                "subtitle": "Positive values indicate net energy importers",
-                "chart_type": "bar",
                 "unit": "%",
-                "series": wb_en["series"],
-                "dataset_name": wb_en["dataset_name"],
-                "source_url": wb_en["source_url"],
+                "series": bis["series"],
+                "dataset_name": bis["dataset_name"],
+                "source_url": bis["source_url"],
+            })
+            imf_inf = fetch_imf_indicator(target_countries, "PCPIPCH", db_path=db_path)
+            facts.extend(imf_inf["facts"])
+            _add_chart({
+                "chart_key": "imf_inflation",
+                "title": "Consumer Price Inflation Rate (%)",
+                "subtitle": "IMF World Economic Outlook",
+                "chart_type": "line",
+                "unit": "%",
+                "series": imf_inf["series"],
+                "dataset_name": imf_inf["dataset_name"],
+                "source_url": imf_inf["source_url"],
             })
 
-    elif pillar == "sanctions":
-        sanc = fetch_sanctions_snapshot(countries[:3], db_path=db_path)
-        facts.extend(sanc["facts"])
-        imf_debt = fetch_imf_indicator(countries[:3], "GGXWDG_NGDP", db_path=db_path)
-        facts.extend(imf_debt["facts"])
-        if imf_debt["series"]:
-            charts.append({
+        elif topic == "sanctions_debt":
+            sanc = fetch_sanctions_snapshot(target_countries, db_path=db_path)
+            facts.extend(sanc["facts"])
+            imf_debt = fetch_imf_indicator(target_countries, "GGXWDG_NGDP", db_path=db_path)
+            facts.extend(imf_debt["facts"])
+            _add_chart({
                 "chart_key": "sovereign_debt_gdp",
                 "title": "General Government Gross Debt (% of GDP)",
                 "subtitle": "IMF WEO realized & projected trajectory",
@@ -180,15 +281,38 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
                 "dataset_name": imf_debt["dataset_name"],
                 "source_url": imf_debt["source_url"],
             })
+            bis = fetch_bis_policy_rates(target_countries, db_path=db_path)
+            facts.extend(bis["facts"])
+            _add_chart({
+                "chart_key": "bis_policy_rates",
+                "title": "Central Bank Policy Rates (5-Year)",
+                "subtitle": "Official monthly policy rates (BIS)",
+                "chart_type": "line",
+                "unit": "%",
+                "series": bis["series"],
+                "dataset_name": bis["dataset_name"],
+                "source_url": bis["source_url"],
+            })
 
-    elif pillar == "defense":
-        wb_mil = fetch_worldbank_indicator(countries[:3], "MS.MIL.XPND.GD.ZS", db_path=db_path)
-        facts.extend(wb_mil["facts"])
-        if wb_mil["series"]:
-            charts.append({
-                "chart_key": "military_exp_gdp",
-                "title": "Military Expenditure (% of GDP)",
-                "subtitle": "SIPRI / World Bank WDI official series",
+        elif topic == "defense_military":
+            wb_mil = fetch_worldbank_indicator(target_countries, "MS.MIL.XPND.GD.ZS", db_path=db_path)
+            facts.extend(wb_mil["facts"])
+            comp = _build_country_comparison_bar(wb_mil["series"], "Military Expenditure (% of GDP)")
+            if comp:
+                _add_chart({
+                    "chart_key": "military_exp_compare",
+                    "title": "Military Expenditure Comparison (% of GDP)",
+                    "subtitle": "Latest official defense spending share of GDP (World Bank / SIPRI)",
+                    "chart_type": "bar",
+                    "unit": "% of GDP",
+                    "series": comp,
+                    "dataset_name": wb_mil["dataset_name"],
+                    "source_url": wb_mil["source_url"],
+                })
+            _add_chart({
+                "chart_key": "military_exp_trend",
+                "title": "Military Expenditure Trend (% of GDP)",
+                "subtitle": "Multi-year defense spending trajectory",
                 "chart_type": "line",
                 "unit": "%",
                 "series": wb_mil["series"],
@@ -196,27 +320,13 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
                 "source_url": wb_mil["source_url"],
             })
 
-    # 2. Cross-pillar macro & FX context (IMF Real GDP Growth + ECB FX)
-    imf_gdp = fetch_imf_indicator(countries[:3], "NGDP_RPCH", db_path=db_path)
-    facts.extend(imf_gdp["facts"])
-    if imf_gdp["series"]:
-        charts.append({
-            "chart_key": "imf_gdp_growth",
-            "title": "Real GDP Growth Trajectory (%)",
-            "subtitle": "IMF World Economic Outlook",
-            "chart_type": "line",
-            "unit": "%",
-            "series": imf_gdp["series"],
-            "dataset_name": imf_gdp["dataset_name"],
-            "source_url": imf_gdp["source_url"],
-        })
-
-    currencies = _extract_currencies(countries)
-    if currencies:
-        fx = fetch_fx_series(currencies, years=5, base="USD", db_path=db_path)
-        facts.extend(fx["facts"])
-        if fx["series"]:
-            charts.append({
+    # Secondary FX context if still under 3 charts and currencies exist
+    if len(charts) < 3 and topics != ["pure_diplomacy"]:
+        currencies = _extract_currencies(target_countries)
+        if currencies:
+            fx = fetch_fx_series(currencies, years=5, base="USD", db_path=db_path)
+            facts.extend(fx["facts"])
+            _add_chart({
                 "chart_key": "fx_5y_trend",
                 "title": fx.get("title", "FX Trend (5-Year)"),
                 "subtitle": "ECB reference rates via Frankfurter",
@@ -227,21 +337,20 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
                 "source_url": fx["source_url"],
             })
 
-    # Central bank policy rates (BIS) for sanctions/currency & macro briefs
-    if pillar in ("sanctions", "trade"):
-        bis = fetch_bis_policy_rates(countries[:3], db_path=db_path)
-        facts.extend(bis["facts"])
-        if bis["series"]:
-            charts.append({
-                "chart_key": "bis_policy_rates",
-                "title": bis.get("title", "Central Bank Policy Interest Rates"),
-                "subtitle": "Official monthly policy rates (BIS)",
-                "chart_type": "line",
-                "unit": "%",
-                "series": bis["series"],
-                "dataset_name": bis["dataset_name"],
-                "source_url": bis["source_url"],
-            })
+    # Secondary IMF GDP Growth context only if still under 2 charts
+    if len(charts) < 2 and len(target_countries) >= 1:
+        imf_gdp = fetch_imf_indicator(target_countries, "NGDP_RPCH", db_path=db_path)
+        facts.extend(imf_gdp["facts"])
+        _add_chart({
+            "chart_key": "imf_gdp_growth",
+            "title": "Real GDP Growth Trajectory (%)",
+            "subtitle": "IMF World Economic Outlook",
+            "chart_type": "line",
+            "unit": "%",
+            "series": imf_gdp["series"],
+            "dataset_name": imf_gdp["dataset_name"],
+            "source_url": imf_gdp["source_url"],
+        })
 
     # Deduplicate facts by (metric_name, period)
     deduped_facts: List[Dict[str, Any]] = []
@@ -256,6 +365,7 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
     conn = get_db_connection(db_path)
     try:
         conn.execute("DELETE FROM dossier_facts WHERE dossier_id = ?", (dossier_id,))
+        conn.execute("DELETE FROM dossier_charts WHERE dossier_id = ?", (dossier_id,))
         for f in deduped_facts:
             conn.execute(
                 """
@@ -277,7 +387,7 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
                     now_iso,
                 ),
             )
-        for ch in charts:
+        for ch in charts[:3]:
             _upsert_chart(
                 conn,
                 dossier_id=dossier_id,
@@ -296,4 +406,4 @@ def enrich_dossier_facts_and_charts(dossier_id: int, *, db_path: str = "") -> Di
     finally:
         conn.close()
 
-    return {"facts_written": len(deduped_facts), "charts_written": len(charts)}
+    return {"facts_written": len(deduped_facts), "charts_written": min(3, len(charts))}

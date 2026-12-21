@@ -5,119 +5,183 @@
 {% endblock %}
 
 {% block content %}
-<section style="border-bottom:1px solid var(--line); padding-bottom:16px; margin-bottom:22px;">
-    <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
-        <div>
-            <h1 style="font-size:var(--text-2xl); margin:0 0 6px;">Geopolitical Intelligence &amp; Data Briefs</h1>
-            <p class="muted" style="margin:0; font-size:15px; max-width:620px;">
-                Breaking world events backed by official trade, energy, currency, and sanctions data.
-            </p>
-        </div>
-        <form method="get" action="/" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; flex:1; max-width:420px;">
-            {% if active_pillar %}<input type="hidden" name="pillar" value="{{ active_pillar }}">{% endif %}
-            <label for="searchInput" class="sr-only">Search intelligence briefs</label>
-            <input id="searchInput" type="search" name="q" value="{{ q }}" placeholder="Search briefs, countries, tariffs, LNG..." style="flex:1; min-width:180px;">
-            <button type="submit" class="btn primary">Search</button>
-            {% if q or active_pillar %}<a href="/" class="btn">Clear</a>{% endif %}
-        </form>
+<!-- Instant Focus Lens Switcher (Upgrade #2: Global / India / US / China / Europe / Middle East) -->
+<div class="focus-bar" role="navigation" aria-label="Focus lens">
+    <span class="mono muted" style="font-size:11.5px; font-weight:600; flex-shrink:0;">FOCUS:</span>
+    <div class="chip-strip" style="flex:1; padding-bottom:0;">
+        {% for f_code, f_lbl in focus_presets %}
+        <a href="/{% if f_code %}?focus={{ f_code }}{% endif %}" class="chip js-focus-link {% if active_focus == f_code and not active_region %}active{% endif %}" data-focus="{{ f_code }}" style="min-height:34px; padding:4px 11px;">{{ f_lbl }}</a>
+        {% endfor %}
     </div>
+    <form method="get" action="/" style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+        {% if active_pillar %}<input type="hidden" name="pillar" value="{{ active_pillar }}">{% endif %}
+        {% if active_focus %}<input type="hidden" name="focus" value="{{ active_focus }}">{% endif %}
+        <label for="searchInput" class="sr-only">Search intelligence briefs</label>
+        <input id="searchInput" type="search" name="q" value="{{ q }}" placeholder="Search briefs, countries, tariffs..." style="width:210px; min-height:36px; padding:6px 10px;">
+        <button type="submit" class="btn primary sm" style="min-height:36px;">Search</button>
+        {% if q or active_pillar or active_region or active_focus %}<a href="/" class="btn sm js-focus-reset" style="min-height:36px;">Reset</a>{% endif %}
+    </form>
+</div>
 
-    <div class="chip-strip" role="navigation" aria-label="Filter by geopolitical pillar">
-        <a href="/{% if q %}?q={{ q | urlencode }}{% endif %}" class="chip {% if not active_pillar %}active{% endif %}">All Pillars</a>
-        {% for key, meta in pillars.items() %}
-        <a href="/?pillar={{ key }}{% if q %}&amp;q={{ q | urlencode }}{% endif %}" class="chip {% if active_pillar == key %}active{% endif %}">{{ meta.short }}</a>
+<!-- 1. MOVING THE WORLD TODAY (Lead Global / Focus Shock + Story-Matched Live Chart #1) -->
+{% if dossiers %}
+    {% set lead = dossiers[0] %}
+    <section aria-label="Top geopolitical event" style="margin-bottom:26px;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <h1 style="font-size:var(--text-xl); margin:0;">
+                {% if active_focus %}Top {{ focus_label }} Impact Brief{% elif active_region %}Top Brief — {{ active_region.replace('_', ' ').title() }}{% elif q %}Search Results for "{{ q }}"{% else %}Moving the World Today{% endif %}
+            </h1>
+            <span class="mono muted" style="font-size:12px;">Ranked by Global Impact &amp; Official Data</span>
+        </div>
+
+        <div class="hero-grid" style="margin-bottom:0;">
+            <article class="lead-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                    <span class="mono accent-text" style="font-size:11px; font-weight:600;">{{ lead.pillar_label | upper }} · {{ lead.event_date }}</span>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        {% if lead.impact_score %}<span class="tag {% if lead.impact_tier == 'HIGH' %}verified{% else %}developing{% endif %}">IMPACT {{ lead.impact_score }}/100</span>{% endif %}
+                        {% for c in lead.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
+                    </div>
+                </div>
+                <h2 style="font-size:var(--text-xl); margin-bottom:10px;">
+                    <a href="/brief/{{ lead.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ lead.title }}</a>
+                </h2>
+                {% if lead.bullets %}
+                <ul class="brief-bullets" style="font-size:15px;">
+                    {% for b in lead.bullets[:3] %}<li>{{ b }}</li>{% endfor %}
+                </ul>
+                {% endif %}
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px; padding-top:12px; border-top:1px dashed var(--line);">
+                    <span class="mono muted" style="font-size:12px;">{{ lead.region_label }} · {{ lead.source_count }} source{% if lead.source_count != 1 %}s{% endif %}{% if lead.fact_count %} · {{ lead.fact_count }} official facts{% endif %}</span>
+                    <a href="/brief/{{ lead.slug }}" class="btn primary sm">Read Brief &rarr;</a>
+                </div>
+            </article>
+
+            <aside class="card" aria-label="Featured live chart">
+                {% if lead_chart %}
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                    <span class="mono muted" style="font-size:11px; font-weight:600;">STORY DATA</span>
+                    <span class="mono muted" style="font-size:11px;">{{ lead_chart.dataset_name }}</span>
+                </div>
+                <h3 style="font-size:16px; margin-bottom:8px;">{{ lead_chart.title }}</h3>
+                <div class="chart-stage js-meridian-chart" style="height:240px;" data-chart-spec="{{ lead_chart.spec_json }}"></div>
+                <div class="chart-toolbar">
+                    <a href="/api/v1/charts/{{ lead_chart.id }}.csv" class="btn sm">Download CSV</a>
+                    <a href="/brief/{{ lead.slug }}#charts" class="mono accent-text" style="font-size:12px; text-decoration:underline;">All charts &rarr;</a>
+                </div>
+                {% else %}
+                <span class="mono muted" style="font-size:11px; font-weight:600;">EXPLORE EXPOSURE</span>
+                <h3 style="font-size:17px; margin:8px 0;">Drill Down by Country or Story Arc</h3>
+                <p class="muted" style="font-size:14px; margin:0 0 14px;">
+                    Inspect bilateral trade, central bank policy rates, energy benchmarks, and multi-week diplomatic sagas.
+                </p>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <a href="/countries" class="btn sm">Country Hubs</a>
+                    <a href="/arcs" class="btn sm">Story Arcs</a>
+                </div>
+                {% endif %}
+            </aside>
+        </div>
+    </section>
+{% else %}
+    <section class="card" style="margin-bottom:24px;">
+        <h1 style="font-size:var(--text-xl); margin:0 0 8px;">No briefs match this filter yet.</h1>
+        <p class="muted" style="margin:0 0 14px;">Try switching back to Global focus or clearing your search.</p>
+        <a href="/" class="btn primary js-focus-reset">View Global Briefs</a>
+    </section>
+{% endif %}
+
+<!-- 2. IMPACT BY REGION (1-Click Theater Strip) -->
+{% if regions_summary and not q %}
+<section style="margin-bottom:22px;" aria-label="Impact by region">
+    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+        <h2 style="font-size:14px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">Impact by Region</h2>
+        {% if active_region %}<a href="/" class="mono accent-text" style="font-size:12px; text-decoration:underline;">Clear region</a>{% endif %}
+    </div>
+    <div class="chip-strip">
+        {% for reg in regions_summary %}
+        <a href="/?region={{ reg.code }}" class="chip {% if active_region == reg.code %}active{% endif %}">
+            {{ reg.label }} ({{ reg.brief_count }})
+        </a>
         {% endfor %}
     </div>
 </section>
+{% endif %}
 
-{% if dossiers %}
-    {% set lead = dossiers[0] %}
-    <section class="hero-grid" aria-label="Lead intelligence brief">
-        <article class="lead-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-                <span class="mono accent-text" style="font-size:11px; font-weight:600;">{{ lead.pillar_label | upper }} · {{ lead.event_date }}</span>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    {% if lead.impact_score %}<span class="tag {% if lead.impact_tier == 'HIGH' %}verified{% else %}developing{% endif %}">IMPACT {{ lead.impact_score }}/100</span>{% endif %}
-                    {% for c in lead.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
-                </div>
-            </div>
-            <h2 style="font-size:var(--text-xl); margin-bottom:10px;">
-                <a href="/brief/{{ lead.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ lead.title }}</a>
-            </h2>
-            {% if lead.bullets %}
-            <ul class="brief-bullets" style="font-size:15px;">
-                {% for b in lead.bullets[:3] %}<li>{{ b }}</li>{% endfor %}
-            </ul>
-            {% endif %}
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px; padding-top:12px; border-top:1px dashed var(--line);">
-                <span class="mono muted" style="font-size:12px;">{{ lead.region_label }} · {{ lead.source_count }} source{% if lead.source_count != 1 %}s{% endif %}{% if lead.fact_count %} · {{ lead.fact_count }} official facts{% endif %}</span>
-                <a href="/brief/{{ lead.slug }}" class="btn primary sm">Read Brief &rarr;</a>
-            </div>
-        </article>
-
-        <aside class="card" aria-label="Featured live chart">
-            {% if lead_chart %}
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-                <span class="mono muted" style="font-size:11px; font-weight:600;">OFFICIAL DATA</span>
-                <span class="mono muted" style="font-size:11px;">{{ lead_chart.dataset_name }}</span>
-            </div>
-            <h3 style="font-size:16px; margin-bottom:8px;">{{ lead_chart.title }}</h3>
-            <div class="chart-stage js-meridian-chart" style="height:240px;" data-chart-spec="{{ lead_chart.spec_json }}"></div>
-            <div class="chart-toolbar">
-                <a href="/api/v1/charts/{{ lead_chart.id }}.csv" class="btn sm">Download CSV</a>
-                <a href="/brief/{{ lead.slug }}#charts" class="mono accent-text" style="font-size:12px; text-decoration:underline;">All charts &rarr;</a>
-            </div>
-            {% else %}
-            <span class="mono muted" style="font-size:11px; font-weight:600;">DATA EXPLORER</span>
-            <h3 style="font-size:17px; margin:8px 0;">Explore Country Exposure &amp; Story Arcs</h3>
-            <p class="muted" style="font-size:14px; margin:0 0 14px;">
-                Track trade dependency, energy prices, central bank rates, and multi-week diplomatic sagas by country.
-            </p>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <a href="/countries" class="btn sm">Country Hubs</a>
-                <a href="/arcs" class="btn sm">Story Arcs</a>
-            </div>
-            {% endif %}
-        </aside>
-    </section>
-
-    {% if dossiers | length > 1 %}
-    <section aria-label="Top impact intelligence briefs">
-        <h2 style="font-size:var(--text-lg); margin-bottom:14px;">Latest Intelligence Briefs</h2>
-        <div class="brief-grid">
-            {% for d in dossiers[1:] %}
-            <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
-                <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-                        <span class="mono muted" style="font-size:11px;">{{ d.pillar_label | upper }} · {{ d.event_date }}</span>
-                        <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                            {% if d.impact_score %}<span class="tag {% if d.impact_tier == 'HIGH' %}verified{% endif %}">IMPACT {{ d.impact_score }}</span>{% endif %}
-                            {% for c in d.countries[:2] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
-                        </div>
-                    </div>
-                    <h3 style="font-size:17px; margin-bottom:8px;">
-                        <a href="/brief/{{ d.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ d.title }}</a>
-                    </h3>
-                    {% if d.bullets %}
-                    <p class="muted" style="font-size:14.5px; margin:0;">{{ d.bullets[0] }}</p>
-                    {% endif %}
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px dashed var(--line);">
-                    <span class="mono muted" style="font-size:11.5px;">{{ d.region_label }} · {{ d.source_count }} source{% if d.source_count != 1 %}s{% endif %}</span>
-                    <a href="/brief/{{ d.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read brief &rarr;</a>
-                </div>
-            </article>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-{% else %}
-<section class="card" style="text-align:left;">
-    <h2 style="font-size:var(--text-xl); margin:0 0 8px;">No briefs match this filter yet.</h2>
-    <p class="muted" style="margin:0 0 14px;">
-        Try clearing your search or switching to another geopolitical pillar.
-    </p>
-    <a href="/" class="btn primary">View All Briefs</a>
+<!-- 3. JUMP TO A COUNTRY (Top 8 Most-Impacted Economies Right Now) -->
+{% if top_countries and not q %}
+<section style="margin-bottom:26px;" aria-label="Jump to a country">
+    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+        <h2 style="font-size:14px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">Jump to a Country</h2>
+        <a href="/countries" class="mono accent-text" style="font-size:12px; text-decoration:underline;">All countries &rarr;</a>
+    </div>
+    <div class="chip-strip">
+        {% for c in top_countries %}
+        <a href="/country/{{ c.iso3 }}" class="chip">
+            {{ c.name }} ({{ c.brief_count }})
+        </a>
+        {% endfor %}
+    </div>
 </section>
 {% endif %}
+
+<!-- 4. EXPLORE BY PILLAR + CLEAN BRIEF FEED -->
+<section aria-label="Explore briefs by pillar">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--line);">
+        <h2 style="font-size:var(--text-lg); margin:0;">Explore by Pillar</h2>
+        <div class="chip-strip" role="navigation" aria-label="Filter by geopolitical pillar" style="padding-bottom:0;">
+            <a href="/{% if active_focus %}?focus={{ active_focus }}{% elif active_region %}?region={{ active_region }}{% endif %}" class="chip {% if not active_pillar %}active{% endif %}" style="min-height:34px; padding:4px 11px;">All</a>
+            {% for key, meta in pillars.items() %}
+            <a href="/?pillar={{ key }}{% if active_focus %}&amp;focus={{ active_focus }}{% elif active_region %}&amp;region={{ active_region }}{% endif %}" class="chip {% if active_pillar == key %}active{% endif %}" style="min-height:34px; padding:4px 11px;">{{ meta.short }}</a>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if dossiers | length > 1 %}
+    <div class="brief-grid">
+        {% for d in dossiers[1:] %}
+        <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                    <span class="mono muted" style="font-size:11px;">{{ d.pillar_label | upper }} · {{ d.event_date }}</span>
+                    <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                        {% if d.impact_score %}<span class="tag {% if d.impact_tier == 'HIGH' %}verified{% endif %}">IMPACT {{ d.impact_score }}</span>{% endif %}
+                        {% for c in d.countries[:2] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
+                    </div>
+                </div>
+                <h3 style="font-size:17px; margin-bottom:8px;">
+                    <a href="/brief/{{ d.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ d.title }}</a>
+                </h3>
+                {% if d.bullets %}
+                <p class="muted" style="font-size:14.5px; margin:0;">{{ d.bullets[0] }}</p>
+                {% endif %}
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px dashed var(--line);">
+                <span class="mono muted" style="font-size:11.5px;">{{ d.region_label }} · {{ d.source_count }} source{% if d.source_count != 1 %}s{% endif %}</span>
+                <a href="/brief/{{ d.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read brief &rarr;</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% elif dossiers | length == 1 %}
+    <p class="muted" style="font-size:14px;">Showing the top matching brief above. Switch pillar or focus to browse more briefs.</p>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    document.querySelectorAll('.js-focus-link').forEach(function (a) {
+        a.addEventListener('click', function () {
+            try { localStorage.setItem('meridian_focus', a.getAttribute('data-focus') || ''); } catch (_) {}
+        });
+    });
+    document.querySelectorAll('.js-focus-reset').forEach(function (a) {
+        a.addEventListener('click', function () {
+            try { localStorage.removeItem('meridian_focus'); } catch (_) {}
+        });
+    });
+})();
+</script>
 {% endblock %}

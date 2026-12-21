@@ -314,7 +314,57 @@ def get_story_arcs(*, db_path: str = "", min_chapters: int = 2, limit: int = 20)
             "chapters": chapters,
         })
 
-    arcs.sort(key=lambda a: (-a["max_impact_score"], -a["chapter_count"], a["end_date"]), reverse=False)
-    # Sort properly: max_impact DESC, chapter_count DESC, end_date DESC
     arcs.sort(key=lambda a: (a["max_impact_score"], a["chapter_count"], a["end_date"]), reverse=True)
     return arcs[:limit]
+
+
+_REGION_DISPLAY = {
+    "INDO_PACIFIC": "Indo-Pacific",
+    "US": "United States",
+    "EU": "Europe",
+    "MENA": "Middle East",
+    "EURASIA": "Eurasia",
+    "AMERICAS": "Americas",
+    "AFRICA": "Africa",
+}
+
+
+def get_region_summary(*, db_path: str = "") -> List[Dict[str, Any]]:
+    """Returns active geopolitical theaters with brief counts and peak impact score."""
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT region, regions_json, impact_score FROM dossiers WHERE status = 'active'"
+        ).fetchall()
+    finally:
+        conn.close()
+
+    stats: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        imp = int(r["impact_score"] or 0)
+        regs = set(str(x).upper() for x in _safe_list(r["regions_json"]) if x)
+        primary = str(r["region"] or "").upper()
+        if primary:
+            regs.add(primary)
+        for reg in regs:
+            if reg not in _REGION_DISPLAY:
+                continue
+            rec = stats.setdefault(reg, {"code": reg, "label": _REGION_DISPLAY[reg], "brief_count": 0, "max_impact": 0})
+            rec["brief_count"] += 1
+            if imp > rec["max_impact"]:
+                rec["max_impact"] = imp
+
+    out = list(stats.values())
+    out.sort(key=lambda x: (-x["brief_count"], -x["max_impact"], x["label"]))
+    return out
+
+
+def find_parent_arc_for_dossier(slug: str, *, db_path: str = "") -> Optional[Dict[str, Any]]:
+    """Returns the multi-chapter Story Arc containing `slug`, if any."""
+    if not slug:
+        return None
+    for arc in get_story_arcs(db_path=db_path, min_chapters=2, limit=30):
+        if any(ch["slug"] == slug for ch in arc.get("chapters") or []):
+            return arc
+    return None

@@ -6,8 +6,25 @@
 {% endblock %}
 
 {% block content %}
-<div style="margin-bottom:14px;">
-    <a href="/countries" class="mono muted" style="font-size:12px; text-decoration:underline;">&larr; All Country Hubs</a>
+<!-- Contextual Breadcrumbs + Lateral Country Quick-Switcher (Upgrades #3 & #4) -->
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <nav class="breadcrumbs" aria-label="Breadcrumb" style="margin-bottom:0;">
+        <a href="/">World</a>
+        <span aria-hidden="true">&rsaquo;</span>
+        <a href="/countries?region={{ hub.region }}">{{ hub.region_label }}</a>
+        <span aria-hidden="true">&rsaquo;</span>
+        <span>{{ hub.name }}</span>
+    </nav>
+    {% if all_countries %}
+    <div style="display:flex; align-items:center; gap:8px;">
+        <label for="countryQuickSwitch" class="mono muted" style="font-size:11px;">SWITCH COUNTRY:</label>
+        <select id="countryQuickSwitch" style="min-height:36px; padding:4px 10px; font-size:13px;">
+            {% for c in all_countries %}
+            <option value="{{ c.iso3 }}" {% if c.iso3 == hub.iso3 %}selected{% endif %}>{{ c.name }} ({{ c.iso3 }})</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% endif %}
 </div>
 
 <section style="border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:24px;">
@@ -109,4 +126,17 @@
         {% endfor %}
     </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var sel = document.getElementById('countryQuickSwitch');
+    if (sel) {
+        sel.addEventListener('change', function () {
+            if (sel.value) window.location.href = '/country/' + encodeURIComponent(sel.value);
+        });
+    }
+})();
+</script>
 {% endblock %}

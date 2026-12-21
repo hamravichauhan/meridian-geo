@@ -33,16 +33,25 @@
     const colors = [p.accent, p.kept, p.partial, p.ink, p.broken];
     const seriesList = Array.isArray(spec.series) ? spec.series : [];
 
-    // Unified sorted X axis
-    const xSet = new Set();
+    // Unified sorted X axis (keep natural order for non-date category comparisons)
+    const xList = [];
+    const xSeen = new Set();
     seriesList.forEach((s) => {
-      (s.points || []).forEach((pt) => xSet.add(String(pt.x)));
+      (s.points || []).forEach((pt) => {
+        const k = String(pt.x);
+        if (!xSeen.has(k)) {
+          xSeen.add(k);
+          xList.push(k);
+        }
+      });
     });
-    const xLabels = Array.from(xSet).sort();
+    const isTimeAxis = xList.length > 0 && xList.every((x) => /^\d{4}(?:-\d{2}){0,2}$/.test(x));
+    const xLabels = isTimeAxis ? xList.sort() : xList;
+    const isHorizontalBar = spec.chart_type === "bar" && !isTimeAxis && xLabels.length >= 2 && xLabels.length <= 6;
 
     // Event-date vertical marker matching exact X label or YYYY-MM / YYYY prefix
     let markerX = null;
-    if (spec.event_date && xLabels.length) {
+    if (isTimeAxis && spec.event_date && xLabels.length) {
       const ev = String(spec.event_date);
       if (xLabels.includes(ev)) markerX = ev;
       else if (xLabels.includes(ev.slice(0, 7))) markerX = ev.slice(0, 7);
@@ -63,6 +72,16 @@
         symbolSize: 5,
         lineStyle: { width: 2 },
       };
+      if (isHorizontalBar) {
+        obj.barMaxWidth = 28;
+        obj.label = {
+          show: true,
+          position: "right",
+          color: p.ink,
+          fontFamily: p.mono,
+          fontSize: 11,
+        };
+      }
       if (spec.chart_type === "stacked_bar") obj.stack = "total";
       if (spec.chart_type === "area") obj.areaStyle = { opacity: 0.14 };
       if (idx === 0 && markerX) {
@@ -82,6 +101,20 @@
       return obj;
     });
 
+    const catAxis = {
+      type: "category",
+      data: xLabels,
+      axisLine: { lineStyle: { color: p.line } },
+      axisLabel: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
+    };
+    const valAxis = {
+      type: "value",
+      name: spec.unit || "",
+      nameTextStyle: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
+      splitLine: { lineStyle: { color: p.line, type: "dashed" } },
+      axisLabel: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
+    };
+
     return {
       animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       backgroundColor: "transparent",
@@ -99,20 +132,9 @@
         left: 0,
         textStyle: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
       },
-      grid: { left: 48, right: 18, top: 38, bottom: 32, containLabel: true },
-      xAxis: {
-        type: "category",
-        data: xLabels,
-        axisLine: { lineStyle: { color: p.line } },
-        axisLabel: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
-      },
-      yAxis: {
-        type: "value",
-        name: spec.unit || "",
-        nameTextStyle: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
-        splitLine: { lineStyle: { color: p.line, type: "dashed" } },
-        axisLabel: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
-      },
+      grid: { left: 48, right: isHorizontalBar ? 42 : 18, top: 38, bottom: 32, containLabel: true },
+      xAxis: isHorizontalBar ? valAxis : catAxis,
+      yAxis: isHorizontalBar ? catAxis : valAxis,
       series: eSeries,
     };
   }

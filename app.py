@@ -46,6 +46,7 @@ import config as _cfg
 import db
 import hf_sync
 import hubs
+import visuals
 import watcher
 import worker as _worker_mod
 
@@ -247,15 +248,32 @@ def _parse_iso_age_hours(raw_ts: str) -> float:
         return 24.0
 
 
-def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[Dict[str, Any]]:
+_FOCUS_PRESETS = (
+    ("", "Global"),
+    ("IND", "India"),
+    ("USA", "United States"),
+    ("CHN", "China"),
+    ("EUR", "Europe"),
+    ("MENA", "Middle East"),
+    ("RUS", "Russia"),
+)
+
+
+def _load_dossiers_list(
+    pillar: str = "",
+    q: str = "",
+    region: str = "",
+    focus: str = "",
+    limit: int = 24,
+) -> List[Dict[str, Any]]:
     if q.strip():
-        raw_rows = db.search_dossiers_fts(q.strip(), limit=limit)
+        raw_rows = db.search_dossiers_fts(q.strip(), limit=limit * 2)
         if pillar in _cfg.PILLARS:
             raw_rows = [r for r in raw_rows if r.get("pillar") == pillar]
     else:
         conn = db.get_db_connection()
         try:
-            fetch_lim = max(limit * 3, 60)
+            fetch_lim = max(limit * 4, 80)
             if pillar in _cfg.PILLARS:
                 rows = conn.execute(
                     """
@@ -289,11 +307,28 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
     if not raw_rows:
         return []
 
+    reg_filter = region.strip().upper()
+    focus_code = focus.strip().upper()
+
     conn = db.get_db_connection()
     try:
         out: List[Dict[str, Any]] = []
         for r in raw_rows:
             did = int(r["id"])
+            c_list = [str(c).upper() for c in _safe_json_loads(r.get("countries_json"), [])]
+            r_list = [str(x).upper() for x in _safe_json_loads(r.get("regions_json"), [])]
+            pri_reg = str(r["region"]).upper()
+
+            if reg_filter and pri_reg != reg_filter and reg_filter not in r_list:
+                continue
+            if focus_code:
+                if focus_code in _cfg.COUNTRY_REGISTRY:
+                    if focus_code not in c_list:
+                        continue
+                elif focus_code in _REGION_LABELS:
+                    if pri_reg != focus_code and focus_code not in r_list:
+                        continue
+
             fc = int(r["_fc"]) if "_fc" in r else int(conn.execute("SELECT COUNT(*) FROM dossier_facts WHERE dossier_id = ?", (did,)).fetchone()[0])
             cc = int(r["_cc"]) if "_cc" in r else int(conn.execute("SELECT COUNT(*) FROM dossier_charts WHERE dossier_id = ?", (did,)).fetchone()[0])
             imp = int(r.get("impact_score") or 0)
@@ -307,8 +342,8 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
                 "pillar_label": str(_cfg.PILLARS.get(str(r["pillar"]), {}).get("short", str(r["pillar"]).title())),
                 "region": str(r["region"]),
                 "region_label": _human_region(str(r["region"])),
-                "regions": _safe_json_loads(r.get("regions_json"), []),
-                "countries": _safe_json_loads(r.get("countries_json"), []),
+                "regions": r_list,
+                "countries": c_list,
                 "event_date": str(r["event_date"]),
                 "bullets": _safe_json_loads(r.get("brief_bullets_json"), []),
                 "source_count": int(r.get("source_count", 1)),
@@ -321,9 +356,7 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
                 "_rank": effective_rank,
             })
         if not q.strip():
-            # Time-decayed impact ranking (keeps breaking shocks & enriched briefs at top)
             out.sort(key=lambda x: (-x["_rank"], -x["id"]))
-            # Keep low-impact noise off homepage when high/medium briefs exist
             high_med = [d for d in out if d["impact_score"] >= 30 or d["chart_count"] > 0 or d["fact_count"] > 0]
             if len(high_med) >= 4:
                 out = high_med
@@ -341,10 +374,21 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
 def home_page(
     request: Request,
     pillar: str = Query(default=""),
+    region: str = Query(default=""),
+    focus: str = Query(default=""),
     q: str = Query(default=""),
 ):
     active_pillar = pillar.strip().lower() if pillar.strip().lower() in _cfg.PILLARS else ""
-    dossiers = _load_dossiers_list(pillar=active_pillar, q=q)
+    active_region = region.strip().upper() if region.strip().upper() in _REGION_LABELS else ""
+    valid_focus = {code for code, _lbl in _FOCUS_PRESETS}
+    active_focus = focus.strip().upper() if focus.strip().upper() in valid_focus else ""
+
+    dossiers = _load_dossiers_list(
+        pillar=active_pillar,
+        region=active_region,
+        focus=active_focus,
+        q=q,
+    )
     lead_chart = None
     if dossiers:
         conn = db.get_db_connection()
@@ -358,17 +402,23 @@ def home_page(
         finally:
             conn.close()
 
+    focus_label = dict(_FOCUS_PRESETS).get(active_focus, "Global")
     return templates.TemplateResponse(
         request,
         "index.html",
         {
-            "active_nav": active_pillar or "briefs",
+            "active_nav": "briefs",
             "active_pillar": active_pillar,
+            "active_region": active_region,
+            "active_focus": active_focus,
+            "focus_label": focus_label,
+            "focus_presets": _FOCUS_PRESETS,
             "q": q.strip(),
             "pillars": _cfg.PILLARS,
+            "regions_summary": hubs.get_region_summary(),
+            "top_countries": hubs.get_country_index()[:8],
             "dossiers": dossiers,
             "lead_chart": lead_chart,
-            "pulse": _home_pulse_summary(dossiers),
             "stats": _global_stats(),
         },
     )
@@ -397,8 +447,20 @@ def brief_detail_page(request: Request, slug: str):
         stripped_count = int(
             conn.execute("SELECT COUNT(*) FROM verification_audit WHERE dossier_id = ? AND passed = 0", (did,)).fetchone()[0]
         )
+        art_rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT title, summary, source_name, source_tier, url, published_at FROM articles WHERE dossier_id = ? ORDER BY source_tier ASC, published_at DESC LIMIT 8",
+                (did,),
+            ).fetchall()
+        ]
     finally:
         conn.close()
+
+    story_numbers = visuals.extract_story_number_callouts(art_rows, max_items=4)
+    for sn in story_numbers:
+        sn["safe_url"] = db.sanitize_http_url(sn.get("url", ""))
+    parent_arc = hubs.find_parent_arc_for_dossier(slug)
 
     for f in fact_rows:
         f["safe_source_url"] = db.sanitize_http_url(f.get("source_url", ""))
@@ -479,6 +541,9 @@ def brief_detail_page(request: Request, slug: str):
             "dossier": dossier_ctx,
             "facts": fact_rows,
             "key_kpis": fact_rows[:4],
+            "story_numbers": story_numbers,
+            "parent_arc": parent_arc,
+            "country_names": {k: str(v["name"]) for k, v in _cfg.COUNTRY_REGISTRY.items()},
             "charts": chart_rows,
             "analyst_lenses": ai_analyst.ANALYST_LENSES,
             "stats": _global_stats(),
@@ -610,12 +675,18 @@ def country_detail_page(request: Request, iso3: str):
     hub = hubs.get_country_hub(iso3)
     if not hub:
         raise HTTPException(status_code=404, detail="Country not found in Meridian registry.")
+    hub["region_label"] = _human_region(hub.get("region", ""))
+    all_countries = sorted(
+        [{"iso3": k, "name": str(v["name"])} for k, v in _cfg.COUNTRY_REGISTRY.items()],
+        key=lambda x: x["name"],
+    )
     return templates.TemplateResponse(
         request,
         "country.html",
         {
             "active_nav": "countries",
             "hub": hub,
+            "all_countries": all_countries,
             "stats": _global_stats(),
         },
     )
