@@ -184,6 +184,26 @@ def _format_chart_row(row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _parse_iso_age_hours(raw_ts: str) -> float:
+    from datetime import datetime, timezone
+
+    s = str(raw_ts or "").strip()
+    if not s:
+        return 24.0
+    if len(s) == 10 and s[4:5] == "-":
+        s = f"{s}T00:00:00+00:00"
+    elif s.endswith("Z"):
+        s = f"{s[:-1]}+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - dt.astimezone(timezone.utc)).total_seconds() / 3600.0
+        return max(0.0, age)
+    except Exception:
+        return 24.0
+
+
 def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[Dict[str, Any]]:
     if q.strip():
         raw_rows = db.search_dossiers_fts(q.strip(), limit=limit)
@@ -192,6 +212,7 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
     else:
         conn = db.get_db_connection()
         try:
+            fetch_lim = max(limit * 3, 60)
             if pillar in _cfg.PILLARS:
                 rows = conn.execute(
                     """
@@ -200,10 +221,10 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
                            (SELECT COUNT(*) FROM dossier_charts c WHERE c.dossier_id = d.id) AS _cc
                     FROM dossiers d
                     WHERE d.status = 'active' AND d.pillar = ?
-                    ORDER BY (_cc > 0) DESC, (_fc > 0) DESC, d.source_count DESC, d.event_date DESC, d.id DESC
+                    ORDER BY d.impact_score DESC, (_cc > 0) DESC, d.event_date DESC, d.id DESC
                     LIMIT ?
                     """,
-                    (pillar, limit),
+                    (pillar, fetch_lim),
                 ).fetchall()
             else:
                 rows = conn.execute(
@@ -213,10 +234,10 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
                            (SELECT COUNT(*) FROM dossier_charts c WHERE c.dossier_id = d.id) AS _cc
                     FROM dossiers d
                     WHERE d.status = 'active'
-                    ORDER BY (_cc > 0) DESC, (_fc > 0) DESC, d.source_count DESC, d.event_date DESC, d.id DESC
+                    ORDER BY d.impact_score DESC, (_cc > 0) DESC, d.event_date DESC, d.id DESC
                     LIMIT ?
                     """,
-                    (limit,),
+                    (fetch_lim,),
                 ).fetchall()
             raw_rows = [dict(r) for r in rows]
         finally:
@@ -232,22 +253,38 @@ def _load_dossiers_list(pillar: str = "", q: str = "", limit: int = 24) -> List[
             did = int(r["id"])
             fc = int(r["_fc"]) if "_fc" in r else int(conn.execute("SELECT COUNT(*) FROM dossier_facts WHERE dossier_id = ?", (did,)).fetchone()[0])
             cc = int(r["_cc"]) if "_cc" in r else int(conn.execute("SELECT COUNT(*) FROM dossier_charts WHERE dossier_id = ?", (did,)).fetchone()[0])
+            imp = int(r.get("impact_score") or 0)
+            age_h = _parse_iso_age_hours(str(r.get("updated_at") or r.get("event_date") or ""))
+            effective_rank = imp - (age_h * 0.45) + (15.0 if cc > 0 else 0.0) + (8.0 if fc > 0 else 0.0)
             out.append({
                 "id": did,
                 "slug": str(r["slug"]),
                 "title": str(r["title"]),
                 "pillar": str(r["pillar"]),
                 "region": str(r["region"]),
+                "regions": _safe_json_loads(r.get("regions_json"), []),
                 "countries": _safe_json_loads(r.get("countries_json"), []),
                 "event_date": str(r["event_date"]),
                 "bullets": _safe_json_loads(r.get("brief_bullets_json"), []),
                 "source_count": int(r.get("source_count", 1)),
+                "impact_score": imp,
+                "impact_tier": "HIGH" if imp >= 60 else ("MEDIUM" if imp >= 35 else "LOW"),
                 "verification_status": str(r.get("verification_status", "verified")),
                 "synthesis_mode": str(r.get("synthesis_mode", "deterministic")),
                 "fact_count": fc,
                 "chart_count": cc,
+                "_rank": effective_rank,
             })
-        return out
+        if not q.strip():
+            # Time-decayed impact ranking (keeps breaking shocks & enriched briefs at top)
+            out.sort(key=lambda x: (-x["_rank"], -x["id"]))
+            # Keep low-impact noise off homepage when high/medium briefs exist
+            high_med = [d for d in out if d["impact_score"] >= 30 or d["chart_count"] > 0 or d["fact_count"] > 0]
+            if len(high_med) >= 4:
+                out = high_med
+        for d in out:
+            d.pop("_rank", None)
+        return out[:limit]
     finally:
         conn.close()
 

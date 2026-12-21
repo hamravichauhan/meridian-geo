@@ -319,10 +319,27 @@ def init_db(db_path: str = "") -> str:
             synthesis_mode      TEXT NOT NULL DEFAULT 'deterministic',
             verification_status TEXT NOT NULL DEFAULT 'verified',
             source_count        INTEGER NOT NULL DEFAULT 1,
+            impact_score        INTEGER NOT NULL DEFAULT 0,
+            impact_breakdown_json TEXT NOT NULL DEFAULT '{}',
+            regions_json        TEXT NOT NULL DEFAULT '[]',
+            divergent_claims_json TEXT NOT NULL DEFAULT '[]',
+            cross_verified_at   TEXT DEFAULT '',
             created_at          TEXT NOT NULL,
             updated_at          TEXT NOT NULL
         );
         """)
+
+        # Idempotent additive upgrade for existing SQLite databases
+        d_cols = {str(r[1]) for r in cur.execute("PRAGMA table_info(dossiers)").fetchall()}
+        for col_name, col_def in (
+            ("impact_score", "INTEGER NOT NULL DEFAULT 0"),
+            ("impact_breakdown_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ("regions_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("divergent_claims_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("cross_verified_at", "TEXT DEFAULT ''"),
+        ):
+            if col_name not in d_cols:
+                cur.execute(f"ALTER TABLE dossiers ADD COLUMN {col_name} {col_def};")
 
         cur.execute("""
         CREATE TABLE IF NOT EXISTS articles (

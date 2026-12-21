@@ -134,86 +134,66 @@ COUNTRY_REGISTRY: Dict[str, Dict[str, object]] = {
 }
 
 # ---------------------------------------------------------------------------
-# Live-Verified Tier-1 Official & Multi-Region RSS Feeds (Phase 0 Probed)
+# Impact Scoring Registries & ExtrovertNerd Tech-Geopolitics Crossover
+# ---------------------------------------------------------------------------
+MAJOR_POWERS = frozenset({
+    "USA", "CHN", "IND", "EUR", "RUS", "JPN", "SAU", "IRN", "TWN",
+    "GBR", "DEU", "FRA", "ISR", "UKR", "KOR", "AUS", "BRA", "ARE", "QAT",
+})
+
+CHOKEPOINTS = (
+    "hormuz", "suez", "red sea", "bab el-mandeb", "malacca",
+    "taiwan strait", "panama canal", "black sea", "south china sea", "bosphorus",
+)
+
+EXTROVERTNERD_BASE_URL = os.getenv(
+    "EXTROVERTNERD_BASE_URL",
+    "https://ravi486chauhan-new-gen-data.hf.space",
+).rstrip("/")
+
+TECH_GEO_KEYWORDS = (
+    "semiconductor", "chip ban", "export control", "tariff", "sanction",
+    "tsmc", "asml", "sovereign ai", "sovereign cloud", "nation-state",
+    "cyberattack", "ransomware", "subsea cable", "satellite", "pentagon",
+    "defense", "defence", "military", "rare earth", "critical mineral",
+    "5g ban", "telecom ban", "eu ai act", "antitrust", "china", "india",
+    "taiwan", "russia", "iran", "huawei", "smic", "bytedance",
+)
+
+# ---------------------------------------------------------------------------
+# Live-Verified Tier-1 Official & Multi-Region RSS Feeds (28 Verified 200 OK)
 # ---------------------------------------------------------------------------
 RSS_FEEDS: List[Dict[str, object]] = [
-    # Tier-1 Official Bodies & Central Banks
-    {
-        "name": "UN News",
-        "url": "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
-        "tier": 1,
-        "region": "GLOBAL",
-        "default_pillar": "defense",
-    },
-    {
-        "name": "WTO News",
-        "url": "https://www.wto.org/library/rss/latest_news_e.xml",
-        "tier": 1,
-        "region": "GLOBAL",
-        "default_pillar": "trade",
-    },
-    {
-        "name": "Federal Reserve",
-        "url": "https://www.federalreserve.gov/feeds/press_all.xml",
-        "tier": 1,
-        "region": "US",
-        "default_pillar": "sanctions",
-    },
-    {
-        "name": "European Central Bank",
-        "url": "https://www.ecb.europa.eu/rss/press.html",
-        "tier": 1,
-        "region": "EU",
-        "default_pillar": "sanctions",
-    },
-    {
-        "name": "US State Department",
-        "url": "https://www.state.gov/rss-feed/press-releases/feed/",
-        "tier": 1,
-        "region": "US",
-        "default_pillar": "defense",
-    },
-    # Tier-2 Multi-Region Wire & Editorial Coverage (India, Indo-Pacific, EU, MENA, Global)
-    {
-        "name": "The Hindu International",
-        "url": "https://www.thehindu.com/news/international/feeder/default.rss",
-        "tier": 2,
-        "region": "INDO_PACIFIC",
-        "default_pillar": "defense",
-    },
-    {
-        "name": "South China Morning Post",
-        "url": "https://www.scmp.com/rss/91/feed",
-        "tier": 2,
-        "region": "INDO_PACIFIC",
-        "default_pillar": "trade",
-    },
-    {
-        "name": "BBC World",
-        "url": "https://feeds.bbci.co.uk/news/world/rss.xml",
-        "tier": 2,
-        "region": "GLOBAL",
-        "default_pillar": "defense",
-    },
-    {
-        "name": "Al Jazeera",
-        "url": "https://www.aljazeera.com/xml/rss/all.xml",
-        "tier": 2,
-        "region": "MENA",
-        "default_pillar": "energy",
-    },
-    {
-        "name": "Deutsche Welle World",
-        "url": "https://rss.dw.com/rdf/rss-en-world",
-        "tier": 2,
-        "region": "EU",
-        "default_pillar": "defense",
-    },
-    {
-        "name": "France 24",
-        "url": "https://www.france24.com/en/rss",
-        "tier": 2,
-        "region": "EU",
-        "default_pillar": "defense",
-    },
+    # Tier-1 Official Bodies, Central Banks & Multilaterals (8 feeds)
+    {"name": "UN News", "url": "https://news.un.org/feed/subscribe/en/news/all/rss.xml", "tier": 1, "region": "GLOBAL", "default_pillar": "defense"},
+    {"name": "WTO News", "url": "https://www.wto.org/library/rss/latest_news_e.xml", "tier": 1, "region": "GLOBAL", "default_pillar": "trade"},
+    {"name": "Federal Reserve", "url": "https://www.federalreserve.gov/feeds/press_all.xml", "tier": 1, "region": "US", "default_pillar": "sanctions"},
+    {"name": "European Central Bank", "url": "https://www.ecb.europa.eu/rss/press.html", "tier": 1, "region": "EU", "default_pillar": "sanctions"},
+    {"name": "IAEA Press", "url": "https://www.iaea.org/feeds/topnews", "tier": 1, "region": "GLOBAL", "default_pillar": "energy"},
+    {"name": "EU Council Press", "url": "https://www.consilium.europa.eu/en/rss/pressreleases.ashx", "tier": 1, "region": "EU", "default_pillar": "sanctions"},
+    {"name": "European Commission Press", "url": "https://ec.europa.eu/commission/presscorner/api/rss?language=en", "tier": 1, "region": "EU", "default_pillar": "trade"},
+    {"name": "UK FCDO", "url": "https://www.gov.uk/government/organisations/foreign-commonwealth-development-office.atom", "tier": 1, "region": "EU", "default_pillar": "defense"},
+    # India & Indo-Pacific (8 feeds)
+    {"name": "The Hindu International", "url": "https://www.thehindu.com/news/international/feeder/default.rss", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "defense"},
+    {"name": "Indian Express World", "url": "https://indianexpress.com/section/world/feed/", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "defense"},
+    {"name": "LiveMint News", "url": "https://www.livemint.com/rss/news", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "trade"},
+    {"name": "South China Morning Post", "url": "https://www.scmp.com/rss/91/feed", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "trade"},
+    {"name": "Channel NewsAsia World", "url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6311", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "trade"},
+    {"name": "The Diplomat", "url": "https://thediplomat.com/feed/", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "defense"},
+    {"name": "Lowy Institute Interpreter", "url": "https://www.lowyinstitute.org/the-interpreter/rss.xml", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "defense"},
+    {"name": "Japan Times", "url": "https://www.japantimes.co.jp/feed/", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "trade"},
+    # Shipping, Energy & Maritime Chokepoints (4 feeds)
+    {"name": "gCaptain Maritime", "url": "https://gcaptain.com/feed/", "tier": 2, "region": "GLOBAL", "default_pillar": "trade"},
+    {"name": "Hellenic Shipping News", "url": "https://www.hellenicshippingnews.com/feed/", "tier": 2, "region": "EU", "default_pillar": "trade"},
+    {"name": "OilPrice", "url": "https://oilprice.com/rss/main", "tier": 2, "region": "GLOBAL", "default_pillar": "energy"},
+    {"name": "Rigzone Energy", "url": "https://www.rigzone.com/news/rss/rigzone_latest.aspx", "tier": 2, "region": "US", "default_pillar": "energy"},
+    # Europe, MENA & Global South (8 feeds)
+    {"name": "BBC World", "url": "https://feeds.bbci.co.uk/news/world/rss.xml", "tier": 2, "region": "GLOBAL", "default_pillar": "defense"},
+    {"name": "Deutsche Welle World", "url": "https://rss.dw.com/rdf/rss-en-world", "tier": 2, "region": "EU", "default_pillar": "defense"},
+    {"name": "France 24", "url": "https://www.france24.com/en/rss", "tier": 2, "region": "EU", "default_pillar": "defense"},
+    {"name": "Euractiv", "url": "https://www.euractiv.com/feed/", "tier": 2, "region": "EU", "default_pillar": "trade"},
+    {"name": "Bruegel Policy", "url": "https://www.bruegel.org/rss.xml", "tier": 2, "region": "EU", "default_pillar": "sanctions"},
+    {"name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml", "tier": 2, "region": "MENA", "default_pillar": "energy"},
+    {"name": "Arab News", "url": "https://www.arabnews.com/rss.xml", "tier": 2, "region": "MENA", "default_pillar": "energy"},
+    {"name": "Africanews", "url": "https://www.africanews.com/feed/rss", "tier": 2, "region": "AFRICA", "default_pillar": "defense"},
 ]

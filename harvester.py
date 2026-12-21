@@ -381,15 +381,88 @@ def ingest_articles(
     }
 
 
+def harvest_extrovertnerd_geo(
+    *,
+    base_url: str = "",
+    timeout: int = 6,
+    max_items: int = 25,
+) -> List[Dict[str, Any]]:
+    """
+    Reads public read-only `/feed.json` from News_gen_new (zero edits to News_gen_new)
+    and keeps ONLY stories matching tech-geopolitics triggers (chips, export controls,
+    sovereign cloud, cyber-conflict, satellite/defense).
+    """
+    root = (base_url or _cfg.EXTROVERTNERD_BASE_URL).rstrip("/")
+    if not root:
+        return []
+    url = f"{root}/feed.json"
+    try:
+        resp = safe_http_request(
+            requests.get,
+            url,
+            max_redirects=3,
+            max_bytes=2 * 1024 * 1024,
+            headers={"User-Agent": _cfg.USER_AGENT, "Accept": "application/json"},
+            timeout=timeout,
+        )
+        if resp.status_code != 200:
+            return []
+        data = resp.json()
+    except Exception:
+        return []
+
+    raw_items = data.get("items") if isinstance(data, dict) else []
+    if not isinstance(raw_items, list):
+        return []
+
+    out: List[Dict[str, Any]] = []
+    for entry in raw_items[:max_items]:
+        if not isinstance(entry, dict):
+            continue
+        title = clean_html_text(str(entry.get("title") or ""), max_chars=280)
+        summary = clean_html_text(str(entry.get("summary") or entry.get("content_text") or ""), max_chars=500)
+        hay = f" {title} {summary} ".lower()
+        if not any(kw in hay for kw in _cfg.TECH_GEO_KEYWORDS):
+            continue
+
+        canon_url = canonicalize_url(str(entry.get("external_url") or entry.get("url") or ""))
+        if not canon_url or len(title) < 10:
+            continue
+
+        pillar = classify_pillar(title, summary, default_pillar="trade")
+        countries, region = extract_countries(f"{title}. {summary}", default_region="GLOBAL")
+        title_norm = normalize_title(title)
+        pub_iso = str(entry.get("date_published") or utc_now_iso())
+        content_hash = hashlib.sha256(f"{title_norm}|{summary[:240]}".encode("utf-8")).hexdigest()[:32]
+
+        out.append({
+            "id": article_id_for_url(canon_url),
+            "title": title,
+            "summary": summary,
+            "body_excerpt": summary,
+            "url": canon_url,
+            "source_name": "ExtrovertNerd Tech-Geo",
+            "source_tier": 2,
+            "region": region,
+            "pillar": pillar,
+            "countries": countries,
+            "published_at": pub_iso,
+            "title_norm": title_norm,
+            "content_hash": content_hash,
+        })
+    return out
+
+
 def harvest_all_feeds(
     feeds: Optional[Sequence[Dict[str, Any]]] = None,
     *,
     db_path: str = "",
-    max_workers: int = 6,
-    max_items_per_feed: int = 12,
-    timeout: int = 8,
+    max_workers: int = 8,
+    max_items_per_feed: int = 10,
+    timeout: int = 7,
+    include_extrovertnerd: bool = True,
 ) -> Dict[str, Any]:
-    """Concurrently harvests configured RSS feeds and serializes deduplicated inserts."""
+    """Concurrently harvests configured RSS feeds (+ filtered ExtrovertNerd feed) and serializes inserts."""
     feed_list = list(feeds) if feeds is not None else list(_cfg.RSS_FEEDS)
     all_items: List[Dict[str, Any]] = []
     feed_reports: List[Dict[str, Any]] = []
@@ -408,8 +481,14 @@ def harvest_all_feeds(
             })
             all_items.extend(res.get("items") or [])
 
+    en_items: List[Dict[str, Any]] = []
+    if include_extrovertnerd and feeds is None:
+        en_items = harvest_extrovertnerd_geo(timeout=6)
+        all_items.extend(en_items)
+
     stats = ingest_articles(all_items, db_path=db_path)
     stats["feeds_checked"] = len(feed_list)
     stats["feeds_ok"] = sum(1 for r in feed_reports if r["status"] == "ok")
+    stats["extrovertnerd_geo_matched"] = len(en_items)
     stats["reports"] = feed_reports
     return stats

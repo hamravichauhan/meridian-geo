@@ -399,8 +399,30 @@ def cluster_articles_into_dossiers(
             )
 
         conn.commit()
+        touched_ids = list(updated_dossier_ids)
     finally:
         conn.close()
+
+    # Recompute deterministic World Impact Score for all created/updated dossiers
+    try:
+        import impact as _impact
+        conn2 = get_db_connection(db_path)
+        try:
+            recent_ids = [
+                int(r["id"])
+                for r in conn2.execute(
+                    "SELECT id FROM dossiers WHERE impact_score = 0 OR id IN ({})".format(
+                        ",".join("?" for _ in touched_ids) if touched_ids else "SELECT -1"
+                    ),
+                    tuple(touched_ids),
+                ).fetchall()
+            ]
+        finally:
+            conn2.close()
+        for did in recent_ids:
+            _impact.score_dossier(did, db_path=db_path)
+    except Exception:
+        pass
 
     return {
         "created_dossiers": created_dossiers,
