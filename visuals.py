@@ -7,7 +7,7 @@ verbatim-verified Event-Specific Number Callouts directly from the story's sourc
 """
 
 import re
-from typing import Any, Dict, List, Sequence, Set
+from typing import Any, Dict, List, Optional, Sequence, Set
 
 _TOPIC_PATTERNS: Dict[str, re.Pattern] = {
     "oil": re.compile(
