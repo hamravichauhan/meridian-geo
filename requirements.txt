@@ -7,7 +7,7 @@ requests>=2.32.0,<3.0.0
 feedparser>=6.0.11,<7.0.0
 beautifulsoup4>=4.12.3,<5.0.0
 openpyxl>=3.1.5,<4.0.0
-huggingface_hub>=0.25.0,<1.0.0
+huggingface_hub>=0.26.0,<3.0.0
 httpx>=0.27.0,<1.0.0
 # Optional local LLM runtime (installed in HF Space Dockerfile; app runs deterministic fallback when absent):
 # llama-cpp-python>=0.3.0
