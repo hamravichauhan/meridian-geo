@@ -163,6 +163,23 @@ class TestPhase13WitsCalendarDeskAndRanking(unittest.TestCase):
         for req_iso in ("IND", "USA", "CHN", "RUS", "IRN", "UKR", "GBR", "DEU", "BRA", "JPN", "AUS"):
             self.assertIn(req_iso, isos)
 
+        # Verify India Point-of-View borders: full Jammu & Kashmir + Ladakh inside IND, not PAK
+        def _collect_pts(coords, acc):
+            if isinstance(coords, list) and coords and isinstance(coords[0], (int, float)):
+                acc.append(coords)
+            elif isinstance(coords, list):
+                for item in coords:
+                    _collect_pts(item, acc)
+
+        ind_pts, pak_pts = [], []
+        for ft in geo["features"]:
+            if ft["id"] == "IND":
+                _collect_pts(ft["coordinates"], ind_pts)
+            elif ft["id"] == "PAK":
+                _collect_pts(ft["coordinates"], pak_pts)
+        self.assertGreaterEqual(max(p[1] for p in ind_pts), 36.8)
+        self.assertLess(max(p[0] for p in pak_pts if p[1] >= 33.0), 75.0)
+
         # 2. Final signal noise filter blocks fishing quotas & domestic bank holding approvals
         self.assertTrue(bool(harvester._NOISE_TITLE_RE.search("EU and United Kingdom agree 2027 fishing opportunities worth more than 1.55 billion")))
         self.assertTrue(bool(harvester._NOISE_TITLE_RE.search("Federal Reserve Board announces approval of application by First Bancorp")))
