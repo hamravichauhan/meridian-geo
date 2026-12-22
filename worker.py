@@ -75,7 +75,7 @@ class MeridianWorker:
         *,
         skip_harvest: bool = False,
         skip_facts: bool = False,
-        max_dossiers_per_cycle: int = 12,
+        max_dossiers_per_cycle: int = 25,
     ) -> Dict[str, Any]:
         """Executes one serialized harvest -> cluster -> enrich -> synthesize -> watch cycle."""
         init_db(self.db_path)
@@ -123,7 +123,7 @@ class MeridianWorker:
                 except Exception:
                     return 0
 
-            with ThreadPoolExecutor(max_workers=4) as pool:
+            with ThreadPoolExecutor(max_workers=6) as pool:
                 futs = [pool.submit(_enrich_one, int(r["id"])) for r in d_rows]
                 for fut in as_completed(futs):
                     try:
@@ -154,7 +154,7 @@ class MeridianWorker:
             )
             if s_res.get("status") == "ok":
                 stats["synthesized"] += 1
-            if not skip_harvest and imp >= 55 and stats["deep_analyzed"] < 4:
+            if not skip_harvest and imp >= 55 and stats["deep_analyzed"] < 8:
                 try:
                     import deep_analysis
                     if deep_analysis.load_deep_analysis(did, db_path=self.db_path) is None:

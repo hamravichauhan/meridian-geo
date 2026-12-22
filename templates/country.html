@@ -36,6 +36,13 @@
     </div>
     <h1 style="font-size:var(--text-2xl); margin:0 0 12px;">{{ hub.name }} &mdash; News &amp; Key Data</h1>
 
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+        <a href="/map" class="btn sm">View on World Map &rarr;</a>
+        {% for cl in compare_links %}
+        <a href="{{ cl.url }}" class="btn sm">Compare {{ hub.name }} vs {{ cl.name }} &rarr;</a>
+        {% endfor %}
+    </div>
+
     {% if hub.top_partners %}
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
         <span class="mono muted" style="font-size:11.5px;">MOST LINKED COUNTRIES:</span>
@@ -112,7 +119,7 @@
                     </div>
                 </div>
                 <h3 style="font-size:17px; margin-bottom:6px;">
-                    <a href="/brief/{{ d.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ d.title }}</a>
+                    <a href="/brief/{{ d.slug }}" class="card-headline-link">{{ d.title }}</a>
                 </h3>
                 {% if d.bullets %}<p class="muted" style="font-size:14.5px; margin:0;">{{ d.bullets[0] }}</p>{% endif %}
             </div>

@@ -203,17 +203,24 @@ def build_shock_simulator(
                 "methodology": "Linear sensitivity estimate using benchmark annual net crude import volumes (India ~1.7B bbl/yr, EU ~3.6B bbl/yr, Japan ~0.9B bbl/yr).",
             }
 
-    # 2. Bilateral Tariff Exposure Simulator (anchored to UN Comtrade bilateral trade volume)
+    # 2. Bilateral Tariff Exposure Simulator (anchored to WITS / UN Comtrade bilateral trade volume)
     if "bilateral_trade" in topic_set:
         trade_fact = None
         for f in fact_list:
             nm = str(f.get("metric_name") or "").lower()
             ds = str(f.get("dataset_name") or "").lower()
-            if ("comtrade" in ds or "bilateral" in nm or "exports to" in nm) and f.get("raw_value"):
+            if (
+                "comtrade" in ds
+                or "wits" in ds
+                or "bilateral" in nm
+                or "exports to" in nm
+                or "goods trade" in nm
+            ) and f.get("raw_value"):
                 trade_fact = f
                 break
         if trade_fact and float(trade_fact["raw_value"]) > 0.1:
-            base_bn = round(float(trade_fact["raw_value"]), 2)
+            raw_val = float(trade_fact["raw_value"])
+            base_bn = round(raw_val / 1e9, 2) if raw_val > 1e6 else round(raw_val, 2)
             return {
                 "kind": "tariff_shock",
                 "title": "What-If Tariff Exposure Calculator",

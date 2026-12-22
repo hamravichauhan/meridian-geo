@@ -1,5 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Compare {{ comp.name_a }} vs {{ comp.name_b }} — Meridian Workbench{% endblock %}
+{% block title %}Compare {{ comp.name_a }} vs {{ comp.name_b }} — Trade, Economy &amp; News | Meridian{% endblock %}
+{% block meta_description %}Compare {{ comp.name_a }} vs {{ comp.name_b }}: bilateral trade, GDP growth, interest rates, defense spending, currency strength, and latest shared news.{% endblock %}
+{% block og_extra %}
+{% if canonical_url %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
+<meta name="twitter:card" content="summary">
+{% endblock %}
 {% block extra_head %}
 <script src="/static/echarts.common.min.js" defer></script>
 <script src="/static/charts.js" defer></script>
@@ -26,26 +31,26 @@
     <form id="compareForm" action="/compare" method="get" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
         <label for="cmpA" class="sr-only">First country</label>
         <select id="cmpA" name="a" style="min-width:180px; font-family:var(--mono); font-size:13px;">
-            {% for iso, nm in all_countries %}
-            <option value="{{ iso }}" {% if iso == comp.iso_a %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
+            {% for iso, nm, cslug in all_countries %}
+            <option value="{{ iso }}" data-slug="{{ cslug }}" {% if iso == comp.iso_a %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
             {% endfor %}
         </select>
-        <a href="/compare?a={{ comp.iso_b }}&amp;b={{ comp.iso_a }}" class="btn sm" title="Swap countries" aria-label="Swap countries">&harr;</a>
+        <a href="{{ swap_path or ('/compare?a=' ~ comp.iso_b ~ '&b=' ~ comp.iso_a) }}" class="btn sm" title="Swap countries" aria-label="Swap countries">&harr;</a>
         <label for="cmpB" class="sr-only">Second country</label>
         <select id="cmpB" name="b" style="min-width:180px; font-family:var(--mono); font-size:13px;">
-            {% for iso, nm in all_countries %}
-            <option value="{{ iso }}" {% if iso == comp.iso_b %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
+            {% for iso, nm, cslug in all_countries %}
+            <option value="{{ iso }}" data-slug="{{ cslug }}" {% if iso == comp.iso_b %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
             {% endfor %}
         </select>
         <button type="submit" class="btn primary">Compare</button>
     </form>
 
     <div class="chip-strip">
-        <a href="/compare?a=IND&amp;b=USA" class="chip {% if comp.iso_a == 'IND' and comp.iso_b == 'USA' %}active{% endif %}">India vs US</a>
-        <a href="/compare?a=IND&amp;b=CHN" class="chip {% if comp.iso_a == 'IND' and comp.iso_b == 'CHN' %}active{% endif %}">India vs China</a>
-        <a href="/compare?a=USA&amp;b=CHN" class="chip {% if comp.iso_a == 'USA' and comp.iso_b == 'CHN' %}active{% endif %}">US vs China</a>
-        <a href="/compare?a=EUR&amp;b=RUS" class="chip {% if comp.iso_a == 'EUR' and comp.iso_b == 'RUS' %}active{% endif %}">EU vs Russia</a>
-        <a href="/compare?a=IND&amp;b=EUR" class="chip {% if comp.iso_a == 'IND' and comp.iso_b == 'EUR' %}active{% endif %}">India vs EU</a>
+        <a href="/compare/india-vs-united-states" class="chip {% if comp.iso_a == 'IND' and comp.iso_b == 'USA' %}active{% endif %}">India vs US</a>
+        <a href="/compare/india-vs-china" class="chip {% if comp.iso_a == 'IND' and comp.iso_b == 'CHN' %}active{% endif %}">India vs China</a>
+        <a href="/compare/united-states-vs-china" class="chip {% if comp.iso_a == 'USA' and comp.iso_b == 'CHN' %}active{% endif %}">US vs China</a>
+        <a href="/compare/european-union-vs-russia" class="chip {% if comp.iso_a == 'EUR' and comp.iso_b == 'RUS' %}active{% endif %}">EU vs Russia</a>
+        <a href="/compare/india-vs-european-union" class="chip {% if comp.iso_a == 'IND' and comp.iso_b == 'EUR' %}active{% endif %}">India vs EU</a>
     </div>
 </section>
 
@@ -167,9 +172,22 @@
     var form = document.getElementById('compareForm');
     var a = document.getElementById('cmpA');
     var b = document.getElementById('cmpB');
+    function goSeoCompare(e) {
+        if (e) e.preventDefault();
+        var optA = a && a.options[a.selectedIndex];
+        var optB = b && b.options[b.selectedIndex];
+        var sa = optA ? optA.getAttribute('data-slug') : '';
+        var sb = optB ? optB.getAttribute('data-slug') : '';
+        if (sa && sb && sa !== sb) {
+            window.location.href = '/compare/' + encodeURIComponent(sa) + '-vs-' + encodeURIComponent(sb);
+        } else if (form) {
+            form.submit();
+        }
+    }
     if (form && a && b) {
-        a.addEventListener('change', function () { form.submit(); });
-        b.addEventListener('change', function () { form.submit(); });
+        form.addEventListener('submit', goSeoCompare);
+        a.addEventListener('change', goSeoCompare);
+        b.addEventListener('change', goSeoCompare);
     }
 })();
 </script>

@@ -147,7 +147,7 @@ class TestPhase13WitsCalendarDeskAndRanking(unittest.TestCase):
         cmp_p = client.get("/compare?a=IND&b=USA")
         self.assertEqual(cmp_p.status_code, 200)
         self.assertIn('id="compareForm"', cmp_p.text)
-        self.assertIn("a=USA&amp;b=IND", cmp_p.text)
+        self.assertIn("/compare/united-states-vs-india", cmp_p.text)
 
     def test_04_natural_earth_geojson_signal_filter_and_decluttered_nav(self):
         from fastapi.testclient import TestClient

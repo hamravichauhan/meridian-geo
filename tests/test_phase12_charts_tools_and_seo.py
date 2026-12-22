@@ -204,7 +204,7 @@ class TestPhase12ChartsToolsAndSEO(unittest.TestCase):
         br_resp = client.get("/brief/gulf-shipping-hormuz-crisis")
         self.assertEqual(br_resp.status_code, 200)
         self.assertIn('"@type": "NewsArticle"', br_resp.text)
-        self.assertIn('/og/gulf-shipping-hormuz-crisis.svg', br_resp.text)
+        self.assertIn('/og/gulf-shipping-hormuz-crisis.png', br_resp.text)
 
 
 if __name__ == "__main__":

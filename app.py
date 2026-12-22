@@ -21,7 +21,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from typing import Any, Deque, Dict, List, Optional
+from typing import Any, Deque, Dict, List, Optional, Set
 
 # Must be set before importing gradio/spaces on Hugging Face Spaces
 os.environ.setdefault("GRADIO_SSR_MODE", "false")
@@ -36,7 +36,7 @@ except ImportError:
 
     spaces = _LocalSpacesShim()
 
-from fastapi import FastAPI, Form, HTTPException, Query, Request
+from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -45,12 +45,50 @@ import ai_analyst
 import config as _cfg
 import db
 import deep_analysis
+import facts as _facts_mod
 import hf_sync
 import hubs
 import tools
 import visuals
 import watcher
 import worker as _worker_mod
+
+# Deduplicated silent on-visit auto-enrichment tracker
+_AUTO_ENRICH_LOCK = threading.Lock()
+_AUTO_ENRICH_INFLIGHT: Set[int] = set()
+
+
+def _public_base_url(request: Request) -> str:
+    env_base = os.getenv("MERIDIAN_PUBLIC_URL", "").strip().rstrip("/")
+    if env_base:
+        return env_base
+    fwd_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
+    if fwd_host:
+        fwd_proto = (request.headers.get("x-forwarded-proto") or "https").split(",")[0].strip()
+        return f"{fwd_proto}://{fwd_host}".rstrip("/")
+    return str(request.base_url).rstrip("/")
+
+
+def _bg_enrich_dossier(dossier_id: int, needs_facts: bool, needs_deep: bool) -> None:
+    """Silently completes facts/charts and deep analysis on first visit without blocking render."""
+    with _AUTO_ENRICH_LOCK:
+        if dossier_id in _AUTO_ENRICH_INFLIGHT:
+            return
+        _AUTO_ENRICH_INFLIGHT.add(dossier_id)
+    try:
+        if needs_facts:
+            try:
+                _facts_mod.enrich_dossier_facts_and_charts(dossier_id)
+            except Exception:
+                pass
+        if needs_deep:
+            try:
+                deep_analysis.generate_deep_analysis(dossier_id, fetch_full_text=True, allow_llm=False)
+            except Exception:
+                pass
+    finally:
+        with _AUTO_ENRICH_LOCK:
+            _AUTO_ENRICH_INFLIGHT.discard(dossier_id)
 
 # ---------------------------------------------------------------------------
 # Sliding-Window Rate Limiter for Public POST Endpoints
@@ -430,7 +468,7 @@ def home_page(
 
 
 @app.get("/brief/{slug}", response_class=HTMLResponse)
-def brief_detail_page(request: Request, slug: str):
+def brief_detail_page(request: Request, slug: str, background_tasks: BackgroundTasks):
     conn = db.get_db_connection()
     try:
         row = conn.execute("SELECT * FROM dossiers WHERE slug = ? LIMIT 1", (slug,)).fetchone()
@@ -571,12 +609,46 @@ def brief_detail_page(request: Request, slug: str):
         "impact_matrix": impact_clean,
     }
 
+    public_base = _public_base_url(request)
+    canonical_url = f"{public_base}/brief/{slug}"
+    og_image_url = f"{public_base}/og/{slug}.png"
+
+    # Silent on-visit auto-enrichment when a freshly arrived brief lacks facts or full deep analysis
+    if os.getenv("MERIDIAN_TESTING", "").strip() != "1":
+        needs_facts = len(fact_rows) == 0
+        needs_deep = not deep_is_persisted
+        if needs_facts or needs_deep:
+            background_tasks.add_task(_bg_enrich_dossier, did, needs_facts, needs_deep)
+
+    # Zero-dead-end interconnection: connected stories, next top story, and bilateral Compare promo
+    connected_stories = tools.find_connected_dossiers(
+        did, dossier_ctx["countries"], dossier_ctx["pillar"], limit=3
+    )
+    next_story = tools.find_next_top_story(slug)
+    country_names_map = {k: str(v["name"]) for k, v in _cfg.COUNTRY_REGISTRY.items()}
+    compare_promo = None
+    valid_countries = [c for c in dossier_ctx["countries"] if c in country_names_map]
+    if len(valid_countries) >= 2:
+        ca, cb = valid_countries[0], valid_countries[1]
+        compare_promo = {
+            "iso_a": ca,
+            "iso_b": cb,
+            "name_a": country_names_map[ca],
+            "name_b": country_names_map[cb],
+            "url": tools.compare_seo_path(ca, cb),
+        }
+    social_post_text = tools.build_social_post_text(
+        dossier_ctx, deep_ctx, story_numbers, canonical_url=canonical_url
+    )
+
     json_ld_obj = {
         "@context": "https://schema.org",
         "@type": "NewsArticle",
         "headline": dossier_ctx["title"],
         "datePublished": dossier_ctx["event_date"],
         "description": (deep_ctx.get("bottom_line") or dossier_ctx["title"])[:260],
+        "image": [og_image_url],
+        "mainEntityOfPage": canonical_url,
         "publisher": {"@type": "Organization", "name": "Meridian Geopolitical Intelligence"},
         "articleSection": dossier_ctx["pillar_label"],
     }
@@ -594,11 +666,17 @@ def brief_detail_page(request: Request, slug: str):
             "shock_sim_json": json.dumps(shock_sim) if shock_sim else "",
             "brief_updates": brief_updates,
             "json_ld_str": json_ld_str,
+            "canonical_url": canonical_url,
+            "og_image_url": og_image_url,
+            "social_post_text": social_post_text,
+            "connected_stories": connected_stories,
+            "next_story": next_story,
+            "compare_promo": compare_promo,
             "facts": fact_rows,
             "key_kpis": fact_rows[:4],
             "story_numbers": story_numbers,
             "parent_arc": parent_arc,
-            "country_names": {k: str(v["name"]) for k, v in _cfg.COUNTRY_REGISTRY.items()},
+            "country_names": country_names_map,
             "charts": chart_rows,
             "analyst_lenses": ai_analyst.ANALYST_LENSES,
             "stats": _global_stats(),
@@ -735,12 +813,30 @@ def country_detail_page(request: Request, iso3: str):
         [{"iso3": k, "name": str(v["name"])} for k, v in _cfg.COUNTRY_REGISTRY.items()],
         key=lambda x: x["name"],
     )
+    compare_links = [
+        {
+            "iso3": str(p["iso3"]),
+            "name": str(p["name"]),
+            "url": tools.compare_seo_path(str(hub["iso3"]), str(p["iso3"])),
+        }
+        for p in (hub.get("top_partners") or [])[:4]
+    ]
+    if not compare_links:
+        fallback_partner = "USA" if str(hub["iso3"]) != "USA" else "IND"
+        compare_links.append(
+            {
+                "iso3": fallback_partner,
+                "name": str(_cfg.COUNTRY_REGISTRY[fallback_partner]["name"]),
+                "url": tools.compare_seo_path(str(hub["iso3"]), fallback_partner),
+            }
+        )
     return templates.TemplateResponse(
         request,
         "country.html",
         {
             "active_nav": "countries",
             "hub": hub,
+            "compare_links": compare_links,
             "all_countries": all_countries,
             "stats": _global_stats(),
         },
@@ -940,23 +1036,41 @@ def api_country_hub(iso3: str):
     return hub
 
 
-@app.get("/compare", response_class=HTMLResponse)
-def compare_page(request: Request, a: str = Query(default="IND"), b: str = Query(default="USA")):
-    comp = tools.build_country_comparison(a, b, fetch_live=(os.getenv("MERIDIAN_TESTING", "").strip() != "1"))
+def _render_compare_response(request: Request, iso_a: str, iso_b: str) -> HTMLResponse:
+    comp = tools.build_country_comparison(
+        iso_a, iso_b, fetch_live=(os.getenv("MERIDIAN_TESTING", "").strip() != "1")
+    )
     all_countries = sorted(
-        [(iso, str(m["name"])) for iso, m in _cfg.COUNTRY_REGISTRY.items()],
+        [(iso, str(m["name"]), tools.country_slug(iso)) for iso, m in _cfg.COUNTRY_REGISTRY.items()],
         key=lambda x: x[1],
     )
+    canonical_path = tools.compare_seo_path(comp["iso_a"], comp["iso_b"])
+    swap_path = tools.compare_seo_path(comp["iso_b"], comp["iso_a"])
     return templates.TemplateResponse(
         request,
         "compare.html",
         {
             "active_nav": "compare",
             "comp": comp,
+            "canonical_url": f"{_public_base_url(request)}{canonical_path}",
+            "swap_path": swap_path,
             "all_countries": all_countries,
             "stats": _global_stats(),
         },
     )
+
+
+@app.get("/compare", response_class=HTMLResponse)
+def compare_page(request: Request, a: str = Query(default="IND"), b: str = Query(default="USA")):
+    return _render_compare_response(request, a, b)
+
+
+@app.get("/compare/{pair_slug}", response_class=HTMLResponse)
+def compare_pair_slug_page(request: Request, pair_slug: str):
+    pair = tools.resolve_compare_slug(pair_slug)
+    if not pair:
+        raise HTTPException(status_code=404, detail="Country comparison pair not found.")
+    return _render_compare_response(request, pair[0], pair[1])
 
 
 @app.get("/map", response_class=HTMLResponse)
@@ -1043,8 +1157,7 @@ def daily_rss_feed(request: Request):
     return Response(content="\n".join(parts), media_type="application/rss+xml; charset=utf-8")
 
 
-@app.get("/og/{slug}.svg")
-def og_share_card_svg(slug: str):
+def _load_og_dossier_and_metric(slug: str):
     conn = db.get_db_connection()
     try:
         row = conn.execute("SELECT * FROM dossiers WHERE slug = ? LIMIT 1", (slug,)).fetchone()
@@ -1063,20 +1176,37 @@ def og_share_card_svg(slug: str):
         if top_fact
         else ""
     )
+    return d, metric_line
+
+
+@app.get("/og/{slug}.png")
+def og_share_card_png(slug: str):
+    d, metric_line = _load_og_dossier_and_metric(slug)
+    png_bytes = tools.build_og_png_card(d, top_metric=metric_line)
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/og/{slug}.svg")
+def og_share_card_svg(slug: str):
+    d, metric_line = _load_og_dossier_and_metric(slug)
     svg = tools.build_og_svg_card(d, top_metric=metric_line)
     return Response(content=svg, media_type="image/svg+xml; charset=utf-8")
 
 
 @app.get("/robots.txt")
 def robots_txt(request: Request):
-    base = str(request.base_url).rstrip("/")
+    base = _public_base_url(request)
     body = f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n"
     return Response(content=body, media_type="text/plain; charset=utf-8")
 
 
 @app.get("/sitemap.xml")
 def sitemap_xml(request: Request):
-    base = str(request.base_url).rstrip("/")
+    base = _public_base_url(request)
     urls = [
         f"{base}/",
         f"{base}/daily",
@@ -1089,6 +1219,12 @@ def sitemap_xml(request: Request):
         f"{base}/watcher",
         f"{base}/methodology",
     ]
+    # Programmatic SEO pages: all country hubs + top 30 bilateral comparison pairs
+    for iso in sorted(_cfg.COUNTRY_REGISTRY.keys()):
+        urls.append(f"{base}/country/{iso}")
+    for iso_a, iso_b in tools.TOP_SEO_COMPARE_PAIRS:
+        urls.append(f"{base}{tools.compare_seo_path(iso_a, iso_b)}")
+
     conn = db.get_db_connection()
     try:
         rows = conn.execute(

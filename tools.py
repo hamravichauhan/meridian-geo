@@ -651,3 +651,228 @@ def build_og_svg_card(dossier: Dict[str, Any], top_metric: str = "") -> str:
   <text x="72" y="502" fill="#d4d3cc" font-family="IBM Plex Mono, monospace" font-size="20">{metric_line}</text>
   <text x="72" y="548" fill="#9e9d96" font-family="IBM Plex Mono, monospace" font-size="16">Zero-hallucination briefs · Interactive official charts · Live source receipts</text>
 </svg>"""
+
+
+# ---------------------------------------------------------------------------
+# 7. Real 1200x630 PNG OpenGraph Share Card (WhatsApp / X / LinkedIn / Telegram)
+# ---------------------------------------------------------------------------
+def _load_pil_font(size: int, bold: bool = False):
+    from PIL import ImageFont
+
+    candidates = (
+        [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        ]
+        if bold
+        else [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+        ]
+    )
+    for fp in candidates:
+        if os.path.exists(fp):
+            try:
+                return ImageFont.truetype(fp, size=size)
+            except Exception:
+                continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def build_og_png_card(dossier: Dict[str, Any], top_metric: str = "") -> bytes:
+    """Renders a crisp 1200x630 dark-editorial PNG OpenGraph card for social previews."""
+    import io
+    from PIL import Image, ImageDraw
+
+    W, H = 1200, 630
+    img = Image.new("RGB", (W, H), (15, 15, 14))
+    draw = ImageDraw.Draw(img)
+
+    # Top accent bar + inner card frame
+    draw.rectangle([(0, 0), (W, 8)], fill=(232, 93, 42))
+    draw.rectangle([(44, 44), (W - 44, H - 44)], fill=(23, 23, 21), outline=(47, 51, 44), width=2)
+
+    f_brand = _load_pil_font(20, bold=True)
+    f_meta = _load_pil_font(18, bold=False)
+    f_badge = _load_pil_font(16, bold=True)
+    f_title = _load_pil_font(44, bold=True)
+    f_metric = _load_pil_font(21, bold=False)
+    f_foot = _load_pil_font(16, bold=False)
+
+    pillar = str(dossier.get("pillar_label") or dossier.get("pillar", "")).upper()[:24]
+    event_date = str(dossier.get("event_date") or "")[:10]
+    imp = int(dossier.get("impact_score") or 0)
+    src_cnt = int(dossier.get("source_count") or 1)
+    title = str(dossier.get("title") or "Meridian World Intelligence Brief")
+    metric_line = (top_metric[:76] if top_metric else f"Verified across {src_cnt} primary source(s) & official datasets")
+
+    # Header masthead
+    draw.text((76, 78), "MERIDIAN  |  WORLD INTELLIGENCE", fill=(238, 116, 80), font=f_brand)
+    draw.text((W - 210, 80), event_date, fill=(184, 187, 178), font=f_meta)
+
+    # Topic & Impact badges
+    draw.rectangle([(76, 126), (320, 164)], fill=(35, 38, 33), outline=(65, 70, 62), width=1)
+    draw.text((92, 136), pillar, fill=(232, 232, 226), font=f_badge)
+
+    draw.rectangle([(336, 126), (546, 164)], fill=(184, 64, 27))
+    draw.text((356, 136), f"IMPACT  {imp}/100", fill=(255, 255, 255), font=f_badge)
+
+    # Wrapped 3-line bold headline
+    wrapped = textwrap.wrap(title, width=36)[:3]
+    if len(wrapped) == 3 and len(title) > sum(len(x) for x in wrapped) + 4:
+        wrapped[2] = wrapped[2].rstrip(" .,:;") + "..."
+    y = 205
+    for ln in wrapped:
+        draw.text((76, y), ln, fill=(243, 242, 237), font=f_title)
+        y += 60
+
+    # Bottom verified metric bar + footer
+    draw.line([(76, 456), (W - 76, 456)], fill=(47, 51, 44), width=2)
+    draw.text((76, 480), metric_line, fill=(232, 232, 226), font=f_metric)
+    draw.text((76, 526), "Fact-checked briefs  ·  Live official data charts  ·  Compare countries", fill=(157, 160, 150), font=f_foot)
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# 8. Rabbit-Hole Interconnection & Programmatic SEO Country-Pair Slugs
+# ---------------------------------------------------------------------------
+TOP_SEO_COMPARE_PAIRS: Tuple[Tuple[str, str], ...] = (
+    ("IND", "USA"), ("IND", "CHN"), ("USA", "CHN"), ("EUR", "RUS"), ("IND", "EUR"),
+    ("IND", "RUS"), ("USA", "EUR"), ("IND", "PAK"), ("IND", "JPN"), ("USA", "JPN"),
+    ("CHN", "JPN"), ("CHN", "TWN"), ("USA", "RUS"), ("GBR", "EUR"), ("IND", "GBR"),
+    ("IND", "AUS"), ("IND", "SAU"), ("IND", "IRN"), ("IND", "ARE"), ("USA", "IRN"),
+    ("ISR", "IRN"), ("RUS", "UKR"), ("USA", "BRA"), ("USA", "MEX"), ("USA", "CAN"),
+    ("CHN", "RUS"), ("CHN", "EUR"), ("DEU", "FRA"), ("KOR", "JPN"), ("SAU", "IRN"),
+)
+
+
+def country_slug(iso3: str) -> str:
+    nm = str(_cfg.COUNTRY_REGISTRY.get(iso3.upper(), {}).get("name", iso3)).lower()
+    return nm.replace(" ", "-")
+
+
+def compare_seo_path(iso_a: str, iso_b: str) -> str:
+    return f"/compare/{country_slug(iso_a)}-vs-{country_slug(iso_b)}"
+
+
+def resolve_compare_slug(pair_slug: str) -> Optional[Tuple[str, str]]:
+    """Resolves 'india-vs-united-states' (or 'ind-vs-usa') -> ('IND', 'USA')."""
+    s = str(pair_slug or "").strip().lower()
+    if "-vs-" not in s:
+        return None
+    left, right = s.split("-vs-", 1)
+    slug_to_iso: Dict[str, str] = {}
+    for iso, meta in _cfg.COUNTRY_REGISTRY.items():
+        slug_to_iso[iso.lower()] = iso
+        slug_to_iso[str(meta["name"]).lower().replace(" ", "-")] = iso
+    a = slug_to_iso.get(left.strip())
+    b = slug_to_iso.get(right.strip())
+    if a and b and a != b:
+        return a, b
+    return None
+
+
+def find_connected_dossiers(
+    dossier_id: int,
+    countries: Sequence[str],
+    pillar: str,
+    *,
+    limit: int = 3,
+    db_path: str = "",
+) -> List[Dict[str, Any]]:
+    """Finds the top connected stories by shared countries + topic to keep readers exploring."""
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT id, slug, title, pillar, region, countries_json, event_date, impact_score, source_count
+            FROM dossiers
+            WHERE status = 'active' AND id != ?
+            ORDER BY impact_score DESC, event_date DESC
+            LIMIT 90
+            """,
+            (dossier_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    c_set = {str(c).upper() for c in (countries or []) if c}
+    scored = []
+    for r in rows:
+        d = dict(r)
+        try:
+            dc = {str(x).upper() for x in json.loads(str(d.get("countries_json") or "[]"))}
+        except Exception:
+            dc = set()
+        shared = len(c_set & dc)
+        same_pil = 1 if str(d.get("pillar")) == pillar else 0
+        rel_score = shared * 25 + same_pil * 12 + int(d.get("impact_score") or 0) * 0.25
+        if shared == 0 and same_pil == 0:
+            continue
+        d["pillar_label"] = str(_cfg.PILLARS.get(str(d["pillar"]), {}).get("short", str(d["pillar"]).title()))
+        d["countries"] = sorted(dc)[:3]
+        d["shared_reason"] = (
+            f"Shared: {', '.join(sorted(c_set & dc)[:2])}" if shared else d["pillar_label"]
+        )
+        scored.append((rel_score, d))
+
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [d for _, d in scored[:limit]]
+
+
+def find_next_top_story(current_slug: str, *, db_path: str = "") -> Optional[Dict[str, Any]]:
+    """Returns the next highest-impact active brief for seamless end-of-article reading."""
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    try:
+        row = conn.execute(
+            """
+            SELECT slug, title, pillar, event_date, impact_score, source_count
+            FROM dossiers
+            WHERE status = 'active' AND slug != ?
+            ORDER BY impact_score DESC, event_date DESC
+            LIMIT 1
+            """,
+            (current_slug,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return None
+    d = dict(row)
+    d["pillar_label"] = str(_cfg.PILLARS.get(str(d["pillar"]), {}).get("short", str(d["pillar"]).title()))
+    return d
+
+
+def build_social_post_text(
+    dossier: Dict[str, Any],
+    deep: Optional[Dict[str, Any]],
+    story_numbers: Sequence[Dict[str, Any]],
+    canonical_url: str = "",
+) -> str:
+    """Generates a ready-to-post X / LinkedIn / WhatsApp summary with verified numbers."""
+    lines: List[str] = [
+        f"{dossier.get('title', '')}",
+        "",
+    ]
+    bottom = str((deep or {}).get("bottom_line") or "").strip()
+    if bottom:
+        lines.append(bottom)
+        lines.append("")
+    if story_numbers:
+        lines.append("Key verified numbers:")
+        for sn in list(story_numbers)[:3]:
+            lines.append(f"- {sn.get('value', '')} ({sn.get('context', '')})")
+        lines.append("")
+    if canonical_url:
+        lines.append(f"Full data brief & live charts: {canonical_url}")
+    return "\n".join(lines).strip()

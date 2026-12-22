@@ -2,9 +2,13 @@
 {% block title %}{{ dossier.title }} — Meridian Intelligence Brief{% endblock %}
 {% block meta_description %}{{ (deep.bottom_line or dossier.title)[:160] }}{% endblock %}
 {% block og_extra %}
-<meta property="og:image" content="/og/{{ dossier.slug }}.svg">
+<link rel="canonical" href="{{ canonical_url }}">
+<meta property="og:url" content="{{ canonical_url }}">
+<meta property="og:image" content="{{ og_image_url }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="/og/{{ dossier.slug }}.svg">
+<meta name="twitter:image" content="{{ og_image_url }}">
 {% endblock %}
 {% block extra_head %}
 <script src="/static/echarts.common.min.js" defer></script>
@@ -63,6 +67,7 @@
                 {% if not deep_is_persisted %}
                 <button type="button" id="deepenBtn" class="btn sm primary">Load Deeper Analysis</button>
                 {% endif %}
+                <button type="button" id="copySocialBtn" class="btn sm">Copy X / LinkedIn Post</button>
                 <button type="button" id="saveBriefBtn" class="btn sm">Save Brief</button>
                 <button type="button" id="copyMdBtn" class="btn sm">Copy Full Brief</button>
                 <button type="button" id="copyCiteBtn" class="btn sm">Copy Citation</button>
@@ -206,7 +211,22 @@
                min="{{ shock_sim.min }}" max="{{ shock_sim.max }}"
                step="{{ shock_sim.step }}" value="{{ shock_sim.default }}">
         <div id="shockOutputs" class="shock-outputs"></div>
-        <div class="mono muted" style="font-size:11px; margin-top:10px;">{{ shock_sim.methodology }}</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
+            <span class="mono muted" style="font-size:11px;">{{ shock_sim.methodology }}</span>
+            <button type="button" id="shareShockBtn" class="btn sm">Share Scenario</button>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if compare_promo %}
+    <section class="card" style="margin-bottom:24px; border-left:3px solid var(--accent); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;" aria-label="Compare countries in this story">
+        <div>
+            <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">GO DEEPER · COMPARE BOTH COUNTRIES</div>
+            <div style="font-size:16px; font-weight:600; margin-top:3px;">
+                {{ compare_promo.name_a }} vs. {{ compare_promo.name_b }}: 5-Year Trade, Interest Rates &amp; Economy
+            </div>
+        </div>
+        <a href="{{ compare_promo.url }}" class="btn sm primary">Compare {{ compare_promo.name_a }} vs {{ compare_promo.name_b }} &rarr;</a>
     </section>
     {% endif %}
 
@@ -540,6 +560,45 @@
         {% endif %}
     </section>
     {% endif %}
+    {% if connected_stories %}
+    <section style="margin-top:34px; padding-top:24px; border-top:2px solid var(--line);" aria-label="Keep reading connected stories">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+            <h2 style="font-size:var(--text-xl); margin:0;">Keep Reading &mdash; Connected Stories</h2>
+            <a href="/" class="mono accent-text" style="font-size:12px; text-decoration:underline;">All Top News &rarr;</a>
+        </div>
+        <div class="brief-grid">
+            {% for rel in connected_stories %}
+            <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+                <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+                        <span class="tag">{{ rel.shared_reason }}</span>
+                        <span class="mono muted" style="font-size:11px;">Impact {{ rel.impact_score }}/100</span>
+                    </div>
+                    <h3 style="font-size:16px; line-height:1.35; margin:0 0 6px;">
+                        <a href="/brief/{{ rel.slug }}" class="card-headline-link">{{ rel.title }}</a>
+                    </h3>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px dashed var(--line);">
+                    <span class="mono muted" style="font-size:11px;">{{ rel.event_date }} · {{ rel.source_count }} source{% if rel.source_count != 1 %}s{% endif %}</span>
+                    <a href="/brief/{{ rel.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read Brief &rarr;</a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if next_story %}
+    <section class="card" style="margin-top:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;" aria-label="Next big story">
+        <div>
+            <div class="mono muted" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">NEXT BIG STORY &middot; IMPACT {{ next_story.impact_score }}/100</div>
+            <div style="font-size:17px; font-weight:600; margin-top:4px;">
+                <a href="/brief/{{ next_story.slug }}" class="card-headline-link">{{ next_story.title }}</a>
+            </div>
+        </div>
+        <a href="/brief/{{ next_story.slug }}" class="btn sm primary">Read Next &rarr;</a>
+    </section>
+    {% endif %}
 </article>
 {% endblock %}
 
@@ -549,9 +608,22 @@
     var slug = {{ dossier.slug | tojson }};
     var briefTitle = {{ dossier.title | tojson }};
     var eventDate = {{ dossier.event_date | tojson }};
+    var socialPostText = {{ social_post_text | tojson }};
 
     function esc(s) {
         return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    var copySocialBtn = document.getElementById('copySocialBtn');
+    if (copySocialBtn) {
+        copySocialBtn.addEventListener('click', async function () {
+            var orig = copySocialBtn.textContent;
+            try {
+                await navigator.clipboard.writeText(socialPostText);
+                copySocialBtn.textContent = 'Copied Post!';
+                setTimeout(function () { copySocialBtn.textContent = orig; }, 1800);
+            } catch (e) {}
+        });
     }
 
     // 1. Export Pack & Bookmark Toolbar (Save Brief, Markdown, Citation, Print/PDF, On-Demand Deepen)
@@ -699,6 +771,25 @@
             }
             shockSlider.addEventListener('input', renderShock);
             renderShock();
+
+            var shareShockBtn = document.getElementById('shareShockBtn');
+            if (shareShockBtn) {
+                shareShockBtn.addEventListener('click', async function () {
+                    var orig = shareShockBtn.textContent;
+                    var tiles = Array.prototype.slice.call(shockOut.querySelectorAll('.kpi-tile')).map(function (el) {
+                        var l = (el.querySelector('.kpi-label') || {}).textContent || '';
+                        var v = (el.querySelector('.kpi-value') || {}).textContent || '';
+                        return '- ' + l + ': ' + v;
+                    }).join('\n');
+                    var shareTxt = (spec.title || 'What-If Scenario') + ' (' + (shockCur.textContent || '') + ')\n' +
+                        tiles + '\n\nTry the live calculator: ' + window.location.href;
+                    try {
+                        await navigator.clipboard.writeText(shareTxt);
+                        shareShockBtn.textContent = 'Copied Scenario!';
+                        setTimeout(function () { shareShockBtn.textContent = orig; }, 1800);
+                    } catch (e) {}
+                });
+            }
         } catch (err) {}
     }
 
