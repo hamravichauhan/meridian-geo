@@ -578,8 +578,29 @@ def broadcast_breaking_to_telegram(
         if not row or int(row["impact_score"] or 0) < 75:
             return False
         d = dict(row)
+        top_fact = conn.execute(
+            "SELECT metric_name, metric_value, period FROM dossier_facts WHERE dossier_id = ? ORDER BY id ASC LIMIT 1",
+            (dossier_id,),
+        ).fetchone()
     finally:
         conn.close()
+
+    # Only auto-broadcast fresh stories (last 48 hours) so enabling the bot never floods old archives
+    ev_date_str = str(d.get("event_date") or "")[:10]
+    if ev_date_str:
+        try:
+            ev_dt = datetime.strptime(ev_date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            if (datetime.now(timezone.utc) - ev_dt).days > 2:
+                return False
+        except Exception:
+            pass
+
+    d["pillar_label"] = str(_cfg.PILLARS.get(str(d["pillar"]), {}).get("short", str(d["pillar"]).title()))
+    metric_line = (
+        f"{top_fact['metric_name']}: {top_fact['metric_value']} ({top_fact['period']})"
+        if top_fact
+        else ""
+    )
 
     deep = deep_analysis.load_deep_analysis(dossier_id, db_path=db_path)
     verdict = (deep or {}).get("bottom_line") or ""
@@ -590,27 +611,43 @@ def broadcast_breaking_to_telegram(
         except Exception:
             verdict = ""
 
-    site = (base_url or os.getenv("MERIDIAN_PUBLIC_URL") or "https://ravi486chauhan-extrovertnerd-geo.hf.space").rstrip("/")
+    site = (base_url or os.getenv("MERIDIAN_PUBLIC_URL") or "https://meridian-geo.ravichauhanbhai26.workers.dev").rstrip("/")
     link = f"{site}/brief/{d['slug']}"
-    msg = (
-        f"MERIDIAN BRIEF · IMPACT {d['impact_score']}/100\n\n"
-        f"{d['title']}\n\n"
-        f"{verdict[:320]}\n\n"
-        f"Full brief, charts & sources: {link}"
+    caption = (
+        f"<b>{_html.escape(str(d['title']))}</b>\n\n"
+        f"{_html.escape(verdict[:320])}\n\n"
+        f"Impact: <b>{int(d['impact_score'])}/100</b> · {d['pillar_label']}\n"
+        f"Full brief, charts &amp; sources: {link}"
     )
+    sent = False
     try:
+        png_bytes = build_og_png_card(d, top_metric=metric_line)
         resp = requests.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={"chat_id": channel, "text": msg, "disable_web_page_preview": False},
-            timeout=8,
+            f"https://api.telegram.org/bot{token}/sendPhoto",
+            data={"chat_id": channel, "caption": caption[:1020], "parse_mode": "HTML"},
+            files={"photo": ("meridian_brief.png", png_bytes, "image/png")},
+            timeout=10,
         )
-        if resp.status_code == 200:
-            deep_analysis.record_dossier_update(
-                dossier_id, "telegram_broadcast", "Posted to Telegram briefing channel.", db_path=db_path
-            )
-            return True
+        sent = resp.status_code == 200
     except Exception:
-        pass
+        sent = False
+
+    if not sent:
+        try:
+            resp = requests.post(
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={"chat_id": channel, "text": caption, "parse_mode": "HTML", "disable_web_page_preview": False},
+                timeout=8,
+            )
+            sent = resp.status_code == 200
+        except Exception:
+            sent = False
+
+    if sent:
+        deep_analysis.record_dossier_update(
+            dossier_id, "telegram_broadcast", "Posted to Telegram briefing channel.", db_path=db_path
+        )
+        return True
     return False
 
 

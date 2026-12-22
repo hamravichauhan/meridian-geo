@@ -168,11 +168,12 @@ class MeridianWorker:
                             stats["deep_analyzed"] += 1
                 except Exception:
                     pass
-            # Optional free Telegram Channel broadcast for Impact >= 75 breaking briefs
-            if not skip_harvest and imp >= 75:
+            # Optional free Telegram Channel broadcast for Impact >= 75 breaking briefs (max 2/cycle anti-spam)
+            if not skip_harvest and imp >= 75 and stats.get("telegram_sent", 0) < 2:
                 try:
                     import tools
-                    tools.broadcast_breaking_to_telegram(did, db_path=self.db_path)
+                    if tools.broadcast_breaking_to_telegram(did, db_path=self.db_path):
+                        stats["telegram_sent"] = stats.get("telegram_sent", 0) + 1
                 except Exception:
                     pass
 
