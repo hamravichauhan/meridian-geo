@@ -1197,6 +1197,14 @@ def og_share_card_svg(slug: str):
     return Response(content=svg, media_type="image/svg+xml; charset=utf-8")
 
 
+@app.get("/googlef2c100309c10b322.html")
+def google_site_verification():
+    return Response(
+        content="google-site-verification: googlef2c100309c10b322.html",
+        media_type="text/html; charset=utf-8",
+    )
+
+
 @app.get("/robots.txt")
 def robots_txt(request: Request):
     base = _public_base_url(request)

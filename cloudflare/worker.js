@@ -87,6 +87,15 @@ function rewriteResponseHeaders(origResp, originHost, edgeUrl, cacheStatus, ttl)
 export default {
   async fetch(request, env, ctx) {
     const edgeUrl = new URL(request.url);
+    if (edgeUrl.pathname === "/googlef2c100309c10b322.html") {
+      return new Response("google-site-verification: googlef2c100309c10b322.html", {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=86400",
+        },
+      });
+    }
     const originBase = (env && env.MERIDIAN_ORIGIN ? String(env.MERIDIAN_ORIGIN) : DEFAULT_ORIGIN).replace(/\/+$/, "");
     const originUrl = new URL(edgeUrl.pathname + edgeUrl.search, originBase);
 
