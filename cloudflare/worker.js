@@ -87,7 +87,8 @@ function rewriteResponseHeaders(origResp, originHost, edgeUrl, cacheStatus, ttl)
 export default {
   async fetch(request, env, ctx) {
     const edgeUrl = new URL(request.url);
-    if (edgeUrl.pathname === "/googlef2c100309c10b322.html") {
+    const cleanPath = edgeUrl.pathname.replace(/^\/+/, "/");
+    if (cleanPath === "/googlef2c100309c10b322.html") {
       return new Response("google-site-verification: googlef2c100309c10b322.html", {
         status: 200,
         headers: {
@@ -97,10 +98,10 @@ export default {
       });
     }
     const originBase = (env && env.MERIDIAN_ORIGIN ? String(env.MERIDIAN_ORIGIN) : DEFAULT_ORIGIN).replace(/\/+$/, "");
-    const originUrl = new URL(edgeUrl.pathname + edgeUrl.search, originBase);
+    const originUrl = new URL(cleanPath + edgeUrl.search, originBase);
 
     const method = request.method.toUpperCase();
-    const ttl = method === "GET" || method === "HEAD" ? cacheTtlForPath(edgeUrl.pathname) : 0;
+    const ttl = method === "GET" || method === "HEAD" ? cacheTtlForPath(cleanPath) : 0;
     const isCacheable = ttl > 0 && !request.headers.has("Authorization");
 
     // 1. Check Cloudflare Edge Cache for cacheable GET/HEAD requests
