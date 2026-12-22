@@ -32,30 +32,24 @@
 </nav>
 
 <article>
-    <header style="padding-bottom:18px; margin-bottom:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                <span class="tag">{{ dossier.pillar_label }}</span>
-                <span class="tag">{{ dossier.region_label }}</span>
-                {% for c in dossier.countries %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
-            </div>
-            <span class="mono muted" style="font-size:12px;">{{ dossier.event_date }}</span>
-        </div>
-
-        <h1 style="font-size:var(--text-2xl); margin-bottom:10px;">{{ dossier.title }}</h1>
-
-        <div class="mono muted" style="font-size:12px; margin-bottom:12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-            {% if dossier.impact_score %}<strong style="color:var(--ink);">Impact {{ dossier.impact_score }}/100 ({{ dossier.impact_tier | title }})</strong><span>·</span>{% endif %}
+    <!-- ================= ALWAYS VISIBLE: CLEAN 30-SECOND OPENING ================= -->
+    <header style="padding-bottom:22px; margin-bottom:22px; border-bottom:1px solid var(--line);">
+        <div class="mono muted" style="font-size:11.5px; margin-bottom:10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <span class="accent-text" style="font-weight:700;">{{ dossier.pillar_label | upper }}</span>
+            <span>&middot;</span>
+            <span>{{ dossier.event_date }}</span>
+            <span>&middot;</span>
             <span>{{ read_minutes }} min read</span>
-            <span>·</span>
+            {% if dossier.impact_score %}<span>&middot;</span><strong style="color:var(--ink);">Impact {{ dossier.impact_score }}/100 ({{ dossier.impact_tier | title }})</strong>{% endif %}
+            <span>&middot;</span>
             <span>{{ dossier.source_count }} source{% if dossier.source_count != 1 %}s{% endif %}</span>
-            {% if dossier.regions %}<span>· {{ dossier.regions | length }} region{% if dossier.regions | length != 1 %}s{% endif %}</span>{% endif %}
-            {% if dossier.tier1_count %}<span>· {{ dossier.tier1_count }} official release{% if dossier.tier1_count != 1 %}s{% endif %}</span>{% endif %}
-            <span>· <a href="/methodology" style="text-decoration:underline;">Fact-checked against official datasets</a></span>
+            {% if dossier.tier1_count %}<span>&middot;</span><span>{{ dossier.tier1_count }} official release{% if dossier.tier1_count != 1 %}s{% endif %}</span>{% endif %}
         </div>
 
-        <!-- Sideways Pivots + Creator/Analyst Export Pack Toolbar -->
-        <div class="action-toolbar">
+        <h1 style="font-size:clamp(1.65rem, 2.8vw, 2.25rem); line-height:1.2; margin:0 0 16px; max-width:26ch;">{{ dossier.title }}</h1>
+
+        <!-- Streamlined Action Row: Country Pivots + 2 Primary Actions + More Menu -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 {% if parent_arc %}
                 <a href="/arcs" class="chip" style="min-height:34px; padding:4px 10px; border-color:var(--accent); color:var(--accent-text);">
@@ -63,34 +57,391 @@
                 </a>
                 {% endif %}
                 {% for c in dossier.countries[:3] %}
-                <a href="/country/{{ c }}" class="chip" style="min-height:34px; padding:4px 10px;">
-                    {{ country_names.get(c, c) }} Exposure &rarr;
+                <a href="/country/{{ c }}" class="chip" title="{{ country_names.get(c, c) }} Exposure" style="min-height:34px; padding:4px 10px;">
+                    {{ country_names.get(c, c) }} &rarr;
                 </a>
                 {% endfor %}
             </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 <button type="button" id="listenBriefBtn" class="btn sm">Listen ({{ read_minutes }} min)</button>
-                {% if not deep_is_persisted %}
-                <button type="button" id="deepenBtn" class="btn sm primary">Load Deeper Analysis</button>
-                {% endif %}
-                <button type="button" id="copySocialBtn" class="btn sm">Copy X / LinkedIn Post</button>
-                <button type="button" id="saveBriefBtn" class="btn sm">Save Brief</button>
-                <button type="button" id="copyMdBtn" class="btn sm">Copy Full Brief</button>
-                <button type="button" id="copyCiteBtn" class="btn sm">Copy Citation</button>
+                <button type="button" id="copySocialBtn" class="btn sm primary">Copy X / LinkedIn Post</button>
+                <details class="more-menu" id="briefMoreMenu">
+                    <summary class="btn sm">More &#9662;</summary>
+                    <div class="more-menu-panel" role="menu">
+                        <button type="button" id="saveBriefBtn" class="more-menu-item" role="menuitem">Save Brief</button>
+                        <button type="button" id="copyMdBtn" class="more-menu-item" role="menuitem">Copy Full Brief</button>
+                        <button type="button" id="copyCiteBtn" class="more-menu-item" role="menuitem">Copy Citation</button>
+                        {% if not deep_is_persisted %}
+                        <button type="button" id="deepenBtn" class="more-menu-item" role="menuitem" style="color:var(--accent-text); font-weight:600;">Load Deeper Analysis</button>
+                        {% endif %}
+                    </div>
+                </details>
             </div>
         </div>
+    </header>
 
-        <!-- Living Brief Changelog (When Updates Exist) -->
-        {% if brief_updates %}
-        <div class="changelog-strip">
-            <span class="mono" style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--accent-text); margin-right:8px;">Living Brief Log</span>
-            <span>{{ brief_updates[0].created_at }} UTC — {{ brief_updates[0].summary }}</span>
-        </div>
+    <!-- Open Editorial Standfirst + Key Takeaways (Zero Boxes-Inside-Boxes) -->
+    <section id="summary" style="margin-bottom:26px;" aria-label="Executive verdict">
+        {% if deep.bottom_line %}
+        <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.06em; margin-bottom:6px;">THE BOTTOM LINE</div>
+        <p class="editorial-standfirst">{{ deep.bottom_line }}</p>
         {% endif %}
 
-        <!-- Transparent 4-Axis Impact Breakdown (Expandable) -->
+        {% if dossier.brief_bullets %}
+        <div style="max-width:72ch;">
+            <div class="mono muted" style="font-size:11px; font-weight:600; letter-spacing:0.06em; margin-bottom:8px;">KEY TAKEAWAYS</div>
+            <ul class="brief-bullets" style="margin:0; font-size:15.5px; line-height:1.65;">
+                {% for b in dossier.brief_bullets %}
+                <li>{{ b }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- ONE CENTERPIECE VISUAL ABOVE THE TABS (Lead Chart OR Mini-Map — Never Stacked Overload) -->
+    {% if charts %}
+    {% set hero_ch = charts[0] %}
+    <section class="card" style="margin-bottom:10px; padding:22px;" aria-label="Primary official data chart">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:4px;">
+            <h2 style="font-size:18px; margin:0;">{{ hero_ch.title }}</h2>
+            <span class="mono muted" style="font-size:11.5px;">{{ hero_ch.dataset_name }}</span>
+        </div>
+        {% if hero_ch.subtitle %}<p class="muted" style="font-size:14px; margin:0 0 10px;">{{ hero_ch.subtitle }}</p>{% endif %}
+        <div class="chart-stage js-meridian-chart" data-chart-spec="{{ hero_ch.spec_json }}"></div>
+        <div class="chart-toolbar">
+            <span class="mono muted" style="font-size:12px;">
+                Event date: {{ dossier.event_date }}
+                {% if hero_ch.safe_source_url %} &middot; <a href="{{ hero_ch.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Source Dataset &nearr;</a>{% endif %}
+            </span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <a href="/api/v1/charts/{{ hero_ch.id }}.csv" class="btn sm">Download CSV</a>
+                <button type="button" class="btn sm js-copy-embed" data-embed-path="/embed/chart/{{ hero_ch.id }}">Copy Embed</button>
+                {% if charts | length > 1 or shock_sim %}
+                <button type="button" class="btn sm js-jump-mode" data-target-mode="data">More Data &amp; Tools &rarr;</button>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+    {% elif story_map_spec %}
+    <section class="story-map-card" aria-label="Countries and shipping routes involved in this story">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+                <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">WHERE THIS STORY HITS</div>
+                <div style="font-size:15.5px; font-weight:600; margin-top:2px;">
+                    {% for c in story_map_spec.countries %}{{ c.name }}{% if not loop.last %}, {% endif %}{% endfor %}
+                    {% if story_map_spec.chokepoints %}{% if story_map_spec.countries %} &middot; {% endif %}{% for cp in story_map_spec.chokepoints %}{{ cp.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+                </div>
+            </div>
+            <a href="/map" class="mono accent-text" style="font-size:12px; text-decoration:underline;">Open Full World Map &rarr;</a>
+        </div>
+        <div class="story-map-stage">
+            <svg id="storyLocatorMap" viewBox="0 0 1000 470" role="img" aria-label="Map highlighting countries involved in this brief">
+                <g id="storyMapLand"></g>
+                <g id="storyMapPins"></g>
+            </svg>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- ================= 3-MODE CALM READER TABS (100% DATA, ZERO OVERLOAD) ================= -->
+    <nav class="brief-mode-bar" role="tablist" aria-label="Brief reading modes">
+        <button type="button" role="tab" id="tab-story" class="brief-mode-tab active" aria-selected="true" aria-controls="panel-story" data-mode="story">
+            <span>The Story</span>
+        </button>
+        <button type="button" role="tab" id="tab-data" class="brief-mode-tab" aria-selected="false" aria-controls="panel-data" data-mode="data">
+            <span>Data &amp; Impact</span>
+            <span class="brief-mode-count">
+                {% if shock_sim %}Calculator{% elif charts %}{{ charts | length }} chart{% if charts | length != 1 %}s{% endif %}{% elif facts %}{{ facts | length }} metrics{% else %}Analysis{% endif %}
+            </span>
+        </button>
+        <button type="button" role="tab" id="tab-sources" class="brief-mode-tab" aria-selected="false" aria-controls="panel-sources" data-mode="sources">
+            <span>Sources &amp; Q&amp;A</span>
+            <span class="brief-mode-count">{{ dossier.source_count }} source{% if dossier.source_count != 1 %}s{% endif %}{% if facts %} &middot; {{ facts | length }} facts{% endif %}</span>
+        </button>
+    </nav>
+
+    <!-- ================= TAB 1: THE STORY (Default — Calm 2-Minute Read) ================= -->
+    <div id="panel-story" class="brief-mode-panel" role="tabpanel" aria-labelledby="tab-story">
+        {% if deep.narrative %}
+        <section id="deep-dive" aria-label="Deep intelligence narrative">
+            <h2 class="sr-only">Deep Intelligence Brief</h2>
+            <div class="narrative-open-stack">
+                {% if deep.narrative.trigger %}
+                <div class="narrative-open-item">
+                    <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.06em;">01 &middot; WHAT TRIGGERED THIS</div>
+                    <p>{{ deep.narrative.trigger }}</p>
+                </div>
+                {% endif %}
+                {% if deep.narrative.mechanics %}
+                <div class="narrative-open-item">
+                    <div class="mono" style="font-size:11px; font-weight:700; letter-spacing:0.06em; color:var(--ink);">02 &middot; HOW IT WORKS &amp; WHAT'S AT STAKE</div>
+                    <p>{{ deep.narrative.mechanics }}</p>
+                </div>
+                {% endif %}
+                {% if deep.narrative.historical_context %}
+                <div class="narrative-open-item">
+                    <div class="mono muted" style="font-size:11px; font-weight:700; letter-spacing:0.06em;">03 &middot; HISTORICAL CONTEXT &amp; HOW WE GOT HERE</div>
+                    <p>{{ deep.narrative.historical_context }}</p>
+                    {% if deep.narrative.safe_wiki_url %}
+                    <div class="mono muted" style="font-size:11.5px; margin-top:10px;">
+                        Background reference: <a href="{{ deep.narrative.safe_wiki_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">{{ deep.narrative.wiki_title or 'Wikipedia' }} &nearr;</a>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- Affected-Region Mini-Map (shown here when Lead Chart already took top visual slot) -->
+        {% if charts and story_map_spec %}
+        <section class="story-map-card" style="margin-bottom:34px;" aria-label="Countries and shipping routes involved in this story">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div>
+                    <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">WHERE THIS STORY HITS</div>
+                    <div style="font-size:15.5px; font-weight:600; margin-top:2px;">
+                        {% for c in story_map_spec.countries %}{{ c.name }}{% if not loop.last %}, {% endif %}{% endfor %}
+                        {% if story_map_spec.chokepoints %}{% if story_map_spec.countries %} &middot; {% endif %}{% for cp in story_map_spec.chokepoints %}{{ cp.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+                    </div>
+                </div>
+                <a href="/map" class="mono accent-text" style="font-size:12px; text-decoration:underline;">Open Full World Map &rarr;</a>
+            </div>
+            <div class="story-map-stage">
+                <svg id="storyLocatorMap" viewBox="0 0 1000 470" role="img" aria-label="Map highlighting countries involved in this brief">
+                    <g id="storyMapLand"></g>
+                    <g id="storyMapPins"></g>
+                </svg>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if deep.scenarios %}
+        <section id="scenarios" style="margin-bottom:34px;" aria-label="3 ways this could play out">
+            <h2 style="font-size:var(--text-xl); margin-bottom:14px;">What Happens Next &mdash; 3 Possible Paths</h2>
+            <div class="scenario-grid">
+                {% for sc in deep.scenarios %}
+                <div class="card {% if loop.index == 1 %}scenario-baseline horizon-immediate{% elif loop.index == 2 %}scenario-escalation horizon-medium{% else %}scenario-offramp horizon-structural{% endif %}">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
+                        <strong style="font-size:15.5px;">{{ sc.path }}</strong>
+                        <span class="tag">{{ sc.tag }}</span>
+                    </div>
+                    <p style="font-size:14.5px; line-height:1.55; margin:0 0 10px;">{{ sc.summary }}</p>
+                    <div class="mono muted" style="font-size:11.5px; border-top:1px dashed var(--line); padding-top:8px;">
+                        {{ sc.trigger }}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% if dossier.impact_matrix.watch_triggers %}
+            <div class="card" style="margin-top:16px;">
+                <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:8px;">KEY DATES &amp; EVENTS TO WATCH</div>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                    {% for trig in dossier.impact_matrix.watch_triggers %}
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:6px; border-top:1px dashed var(--line);">
+                        <div>
+                            <span class="tag">{{ trig.date or 'Upcoming' }}</span>
+                            <span style="margin-left:8px; font-size:14.5px;">{{ trig.event }}</span>
+                        </div>
+                        {% if trig.safe_url %}
+                        <a href="/watcher?prefill={{ trig.safe_url | urlencode }}&amp;label={{ trig.event[:60] | urlencode }}" class="btn sm">Track Page Updates &rarr;</a>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        <!-- Gentle Invitation to Explore Tab 2 & Tab 3 -->
+        <div class="card" style="background:var(--surface-subtle); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">
+            <span style="font-size:14.5px; color:var(--ink);">Want the raw numbers, calculators, or source receipts behind this brief?</span>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn sm js-jump-mode" data-target-mode="data">Open Data &amp; Impact &rarr;</button>
+                <button type="button" class="btn sm js-jump-mode" data-target-mode="sources">Open Sources &amp; Q&amp;A &rarr;</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= TAB 2: DATA & IMPACT (All Quantitative Tools & Exposure) ================= -->
+    <div id="panel-data" class="brief-mode-panel" role="tabpanel" aria-labelledby="tab-data" hidden>
+        {% if story_numbers %}
+        <section style="margin-bottom:28px;" aria-label="Key figures in this event">
+            <h2 class="mono muted" style="font-size:12px; font-weight:600; text-transform:uppercase; margin:0 0 10px;">Key Figures in This Event</h2>
+            <div class="story-nums-grid">
+                {% for sn in story_numbers %}
+                <div class="kpi-tile">
+                    <span class="kpi-value accent-text">{{ sn.value }}</span>
+                    <span style="font-size:13px; color:var(--ink); line-height:1.35;">{{ sn.context }}</span>
+                    <span class="mono muted" style="font-size:11px; margin-top:4px;">
+                        {% if sn.safe_url %}
+                        <a href="{{ sn.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ sn.source }} &nearr;</a>
+                        {% else %}{{ sn.source }}{% endif %}
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% if charts %}
+        <section id="charts" class="card" style="margin-bottom:28px;" aria-label="Interactive official data charts">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <h2 style="font-size:var(--text-xl); margin:0;">Visual Data &amp; Context</h2>
+                <span class="mono muted" style="font-size:12px;">Event date: {{ dossier.event_date }}</span>
+            </div>
+
+            {% if charts | length > 1 %}
+            <div class="chip-strip" role="tablist" aria-label="Select chart" style="margin-bottom:14px;">
+                {% for ch in charts %}
+                <button type="button" role="tab" class="chip js-chart-tab {% if loop.first %}active{% endif %}" data-target-chart="chart-panel-{{ ch.id }}">{{ ch.title }}</button>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% for ch in charts %}
+            <div id="chart-panel-{{ ch.id }}" class="js-chart-panel" style="display:{% if loop.first %}block{% else %}none{% endif %};">
+                <p class="muted" style="font-size:14px; margin:0 0 8px;">{{ ch.subtitle }}</p>
+                <div class="chart-stage js-meridian-chart" data-chart-spec="{{ ch.spec_json }}"></div>
+                <div class="chart-toolbar">
+                    <span class="mono muted" style="font-size:12px;">
+                        Source: <strong>{{ ch.dataset_name }}</strong>
+                        {% if ch.safe_source_url %} &middot; <a href="{{ ch.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Dataset &nearr;</a>{% endif %}
+                    </span>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <a href="/api/v1/charts/{{ ch.id }}.csv" class="btn sm">Download CSV</a>
+                        <button type="button" class="btn sm js-copy-embed" data-embed-path="/embed/chart/{{ ch.id }}">Copy Embed</button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </section>
+        {% endif %}
+
+        {% if shock_sim %}
+        <section id="shock-sim" class="shock-box" style="margin-bottom:28px;" aria-label="Interactive what-if exposure calculator" data-shock-spec="{{ shock_sim_json }}">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;">
+                <h2 style="font-size:18px; margin:0;">{{ shock_sim.title }}</h2>
+                <span class="mono accent-text" id="shockCurrentVal" style="font-size:15px; font-weight:700;"></span>
+            </div>
+            <p class="muted" style="font-size:13.5px; margin:4px 0 8px;">{{ shock_sim.subtitle }}</p>
+            <label for="shockSlider" class="mono muted" style="font-size:11.5px; display:block;">{{ shock_sim.slider_label }}</label>
+            <input id="shockSlider" type="range" class="shock-slider"
+                   min="{{ shock_sim.min }}" max="{{ shock_sim.max }}"
+                   step="{{ shock_sim.step }}" value="{{ shock_sim.default }}">
+            <div id="shockOutputs" class="shock-outputs"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
+                <span class="mono muted" style="font-size:11px;">{{ shock_sim.methodology }}</span>
+                <button type="button" id="shareShockBtn" class="btn sm">Share Scenario</button>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if deep.actors %}
+        <section id="actors" style="margin-bottom:28px;" aria-label="Who is involved">
+            <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Who Is Involved &amp; What They Hold</h2>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Country / Group</th>
+                            <th>Role in This Story</th>
+                            <th>Key Strength / Data</th>
+                            <th>Main Risk</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ac in deep.actors %}
+                        <tr>
+                            <td data-label="Actor">
+                                <a href="/country/{{ ac.iso3 }}" style="font-weight:700; text-decoration:underline; text-underline-offset:2px;">{{ ac.actor }}</a>
+                            </td>
+                            <td data-label="Position">{{ ac.position }}</td>
+                            <td data-label="Leverage" class="mono" style="font-size:12.5px;">{{ ac.leverage }}</td>
+                            <td data-label="Vulnerability">{{ ac.vulnerability }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if deep.transmission or (deep.winners_losers and (deep.winners_losers.winners or deep.winners_losers.losers)) %}
+        <section id="transmission" style="margin-bottom:28px;" aria-label="Transmission chain and exposure board">
+            <h2 style="font-size:var(--text-xl); margin-bottom:12px;">How This Hits the Real World</h2>
+
+            {% if deep.transmission %}
+            <div class="chain-grid">
+                {% for step in deep.transmission %}
+                <div class="chain-step">
+                    <div class="chain-step-stage">{{ step.stage }}</div>
+                    <div style="font-size:14px; line-height:1.45; color:var(--ink);">{{ step.detail }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if deep.winners_losers and (deep.winners_losers.winners or deep.winners_losers.losers) %}
+            <div class="split-grid">
+                <div class="card" style="border-left:3px solid var(--kept);">
+                    <div class="mono" style="font-size:11px; font-weight:700; color:var(--kept); margin-bottom:8px;">WHO BENEFITS</div>
+                    <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
+                        {% for w in deep.winners_losers.winners %}<li>{{ w }}</li>{% endfor %}
+                    </ul>
+                </div>
+                <div class="card" style="border-left:3px solid var(--broken);">
+                    <div class="mono" style="font-size:11px; font-weight:700; color:var(--broken); margin-bottom:8px;">WHO GETS HURT</div>
+                    <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
+                        {% for l in deep.winners_losers.losers %}<li>{{ l }}</li>{% endfor %}
+                    </ul>
+                </div>
+            </div>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        {% if compare_promo %}
+        <section class="card" style="margin-bottom:24px; border-left:3px solid var(--accent); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;" aria-label="Compare countries in this story">
+            <div>
+                <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">GO DEEPER &middot; COMPARE BOTH COUNTRIES</div>
+                <div style="font-size:16px; font-weight:600; margin-top:3px;">
+                    {{ compare_promo.name_a }} vs. {{ compare_promo.name_b }}: 5-Year Trade, Interest Rates &amp; Economy
+                </div>
+            </div>
+            <a href="{{ compare_promo.url }}" class="btn sm primary">Compare {{ compare_promo.name_a }} vs {{ compare_promo.name_b }} &rarr;</a>
+        </section>
+        {% endif %}
+    </div>
+
+    <!-- ================= TAB 3: SOURCES & Q&A (All Verification Receipts & Analyst) ================= -->
+    <div id="panel-sources" class="brief-mode-panel" role="tabpanel" aria-labelledby="tab-sources" hidden>
+        <section id="ask-ai" class="ai-analyst-box" style="margin-bottom:28px;" aria-label="Ask Meridian Analyst">
+            <div style="margin-bottom:10px;">
+                <h2 style="font-size:17px; margin:0 0 2px;">Ask Meridian Analyst</h2>
+                <p class="muted" style="font-size:13.5px; margin:0;">Ask any follow-up question grounded strictly in this brief's verified sources and official numbers.</p>
+            </div>
+
+            <div class="chip-strip" style="margin-bottom:10px;">
+                {% for l_key, l_meta in analyst_lenses.items() %}
+                <button type="button" class="chip js-ask-lens" data-lens="{{ l_key }}">{{ l_meta.label }}</button>
+                {% endfor %}
+            </div>
+
+            <form id="askAnalystForm" style="display:flex; gap:8px; flex-wrap:wrap;">
+                <label for="askAnalystInput" class="sr-only">Ask a question about this geopolitical brief</label>
+                <input id="askAnalystInput" type="text" placeholder="Ask a question about this event..." style="flex:1; min-width:220px;">
+                <button type="submit" id="askAnalystSubmit" class="btn primary">Ask</button>
+            </form>
+
+            <div id="aiAnalystOutput" class="ai-output" aria-live="polite"></div>
+        </section>
+
         {% if dossier.impact_score %}
-        <details style="margin-bottom:16px; border:1px solid var(--line); background:var(--white); padding:10px 14px;">
+        <details style="margin-bottom:22px; border:1px solid var(--line); background:var(--white); padding:10px 14px;">
             <summary class="mono" style="font-size:11.5px; cursor:pointer; font-weight:600; color:var(--ink);">
                 WHY THIS STORY IS RANKED {{ dossier.impact_score }}/100
             </summary>
@@ -114,500 +465,200 @@
             </div>
         </details>
         {% endif %}
-    </header>
 
-    <!-- Sticky Section Jump Bar -->
-    <nav class="jump-bar" aria-label="Brief sections">
-        <a href="#summary" class="jump-link">Summary</a>
-        {% if charts %}<a href="#charts" class="jump-link">Charts</a>{% endif %}
-        {% if shock_sim %}<a href="#shock-sim" class="jump-link">Calculator</a>{% endif %}
-        <a href="#deep-dive" class="jump-link">Full Analysis</a>
-        {% if deep.actors %}<a href="#actors" class="jump-link">Who's Involved</a>{% endif %}
-        {% if deep.transmission %}<a href="#transmission" class="jump-link">Real-World Impact</a>{% endif %}
-        {% if deep.scenarios %}<a href="#scenarios" class="jump-link">What's Next</a>{% endif %}
-        {% if deep.regional_framing and deep.regional_framing.blocs %}<a href="#capitals" class="jump-link">Regional Views</a>{% endif %}
-        <a href="#ask-ai" class="jump-link">Ask Question</a>
-        <a href="#receipts" class="jump-link">Fact Check &amp; Sources</a>
-    </nav>
-
-    <!-- LAYER 1: 20-SECOND EXECUTIVE VERDICT -->
-    <section id="summary" style="margin-bottom:24px;" aria-label="Executive verdict">
-        {% if deep.bottom_line %}
-        <div class="lead-card" style="margin-bottom:14px;">
-            <div class="mono accent-text" style="font-size:11px; font-weight:700; margin-bottom:6px;">THE BOTTOM LINE</div>
-            <p style="margin:0; font-size:16.5px; line-height:1.55; font-weight:500; color:var(--ink);">{{ deep.bottom_line }}</p>
+        {% if brief_updates %}
+        <div class="changelog-strip" style="margin-bottom:22px;">
+            <span class="mono" style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--accent-text); margin-right:8px;">Living Brief Log</span>
+            <span>{{ brief_updates[0].created_at }} UTC &mdash; {{ brief_updates[0].summary }}</span>
         </div>
         {% endif %}
 
-        {% if story_numbers %}
-        <div style="margin-bottom:16px;">
-            <h2 class="mono muted" style="font-size:12px; font-weight:600; text-transform:uppercase; margin:0 0 8px;">Key Figures in This Event</h2>
-            <div class="story-nums-grid">
-                {% for sn in story_numbers %}
-                <div class="kpi-tile">
-                    <span class="kpi-value accent-text">{{ sn.value }}</span>
-                    <span style="font-size:13px; color:var(--ink); line-height:1.35;">{{ sn.context }}</span>
-                    <span class="mono muted" style="font-size:11px; margin-top:4px;">
-                        {% if sn.safe_url %}
-                        <a href="{{ sn.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ sn.source }} &nearr;</a>
-                        {% else %}{{ sn.source }}{% endif %}
-                    </span>
+        <div id="receipts"></div>
+
+        {% if dossier.confirmed or dossier.unverified %}
+        <section class="{% if dossier.confirmed and dossier.unverified %}split-grid{% endif %}" style="margin-bottom:26px;" aria-label="Verification status">
+            {% if dossier.confirmed %}
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h2 style="font-size:16px; margin:0;">Confirmed Facts</h2>
+                    <span class="tag verified">Official / Multiple Sources</span>
                 </div>
-                {% endfor %}
-            </div>
-        </div>
-        {% endif %}
-
-        <div class="card">
-            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:6px;">KEY TAKEAWAYS</div>
-            <ul class="brief-bullets" style="margin:0;">
-                {% for b in dossier.brief_bullets %}
-                <li>{{ b }}</li>
-                {% else %}
-                <li class="muted">Summary is updating.</li>
-                {% endfor %}
-            </ul>
-        </div>
-    </section>
-
-    {% if story_map_spec %}
-    <section class="story-map-card" aria-label="Countries and shipping routes involved in this story">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <div>
-                <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">WHERE THIS STORY HITS</div>
-                <div style="font-size:15.5px; font-weight:600; margin-top:2px;">
-                    {% for c in story_map_spec.countries %}{{ c.name }}{% if not loop.last %}, {% endif %}{% endfor %}
-                    {% if story_map_spec.chokepoints %}{% if story_map_spec.countries %} · {% endif %}{% for cp in story_map_spec.chokepoints %}{{ cp.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
-                </div>
-            </div>
-            <a href="/map" class="mono accent-text" style="font-size:12px; text-decoration:underline;">Open Full World Map &rarr;</a>
-        </div>
-        <div class="story-map-stage">
-            <svg id="storyLocatorMap" viewBox="0 0 1000 470" role="img" aria-label="Map highlighting countries involved in this brief">
-                <g id="storyMapLand"></g>
-                <g id="storyMapPins"></g>
-            </svg>
-        </div>
-    </section>
-    {% endif %}
-
-    <!-- LAYER 2: STORY-ADAPTIVE VISUAL DATA & INTERACTIVE WHAT-IF SIMULATOR -->
-    {% if charts %}
-    <section id="charts" class="card" style="margin-bottom:22px;" aria-label="Interactive official data charts">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-            <h2 style="font-size:var(--text-xl); margin:0;">Visual Data &amp; Context</h2>
-            <span class="mono muted" style="font-size:12px;">Event date: {{ dossier.event_date }}</span>
-        </div>
-
-        {% if charts | length > 1 %}
-        <div class="chip-strip" role="tablist" aria-label="Select chart" style="margin-bottom:14px;">
-            {% for ch in charts %}
-            <button type="button" role="tab" class="chip js-chart-tab {% if loop.first %}active{% endif %}" data-target-chart="chart-panel-{{ ch.id }}">{{ ch.title }}</button>
-            {% endfor %}
-        </div>
-        {% endif %}
-
-        {% for ch in charts %}
-        <div id="chart-panel-{{ ch.id }}" class="js-chart-panel" style="display:{% if loop.first %}block{% else %}none{% endif %};">
-            <p class="muted" style="font-size:14px; margin:0 0 8px;">{{ ch.subtitle }}</p>
-            <div class="chart-stage js-meridian-chart" data-chart-spec="{{ ch.spec_json }}"></div>
-            <div class="chart-toolbar">
-                <span class="mono muted" style="font-size:12px;">
-                    Source: <strong>{{ ch.dataset_name }}</strong>
-                    {% if ch.safe_source_url %} · <a href="{{ ch.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Dataset &nearr;</a>{% endif %}
-                </span>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <a href="/api/v1/charts/{{ ch.id }}.csv" class="btn sm">Download CSV</a>
-                    <button type="button" class="btn sm js-copy-embed" data-embed-path="/embed/chart/{{ ch.id }}">Copy Embed</button>
-                </div>
-            </div>
-        </div>
-        {% endfor %}
-    </section>
-    {% endif %}
-
-    {% if shock_sim %}
-    <section id="shock-sim" class="shock-box" aria-label="Interactive what-if exposure calculator" data-shock-spec="{{ shock_sim_json }}">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px;">
-            <h2 style="font-size:18px; margin:0;">{{ shock_sim.title }}</h2>
-            <span class="mono accent-text" id="shockCurrentVal" style="font-size:15px; font-weight:700;"></span>
-        </div>
-        <p class="muted" style="font-size:13.5px; margin:4px 0 8px;">{{ shock_sim.subtitle }}</p>
-        <label for="shockSlider" class="mono muted" style="font-size:11.5px; display:block;">{{ shock_sim.slider_label }}</label>
-        <input id="shockSlider" type="range" class="shock-slider"
-               min="{{ shock_sim.min }}" max="{{ shock_sim.max }}"
-               step="{{ shock_sim.step }}" value="{{ shock_sim.default }}">
-        <div id="shockOutputs" class="shock-outputs"></div>
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px;">
-            <span class="mono muted" style="font-size:11px;">{{ shock_sim.methodology }}</span>
-            <button type="button" id="shareShockBtn" class="btn sm">Share Scenario</button>
-        </div>
-    </section>
-    {% endif %}
-
-    {% if compare_promo %}
-    <section class="card" style="margin-bottom:24px; border-left:3px solid var(--accent); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;" aria-label="Compare countries in this story">
-        <div>
-            <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">GO DEEPER · COMPARE BOTH COUNTRIES</div>
-            <div style="font-size:16px; font-weight:600; margin-top:3px;">
-                {{ compare_promo.name_a }} vs. {{ compare_promo.name_b }}: 5-Year Trade, Interest Rates &amp; Economy
-            </div>
-        </div>
-        <a href="{{ compare_promo.url }}" class="btn sm primary">Compare {{ compare_promo.name_a }} vs {{ compare_promo.name_b }} &rarr;</a>
-    </section>
-    {% endif %}
-
-    <!-- LAYER 3: DEEP INTELLIGENCE BRIEF (3-PART NARRATIVE) -->
-    {% if deep.narrative %}
-    <section id="deep-dive" style="margin-bottom:32px;" aria-label="Deep intelligence narrative">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-            <h2 style="font-size:var(--text-xl); margin:0; letter-spacing:-0.015em;">Deep Intelligence Brief</h2>
-            {% if deep.sources_read_count %}<span class="mono muted" style="font-size:12px;">Synthesized from {{ deep.sources_read_count }} full-text source{% if deep.sources_read_count != 1 %}s{% endif %}</span>{% endif %}
-        </div>
-        <div class="deep-narrative-grid">
-            {% if deep.narrative.trigger %}
-            <div class="deep-block deep-block-lead">
-                <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.06em;">01 &middot; WHAT TRIGGERED THIS</div>
-                <p class="prose-measure">{{ deep.narrative.trigger }}</p>
-            </div>
-            {% endif %}
-            {% if deep.narrative.mechanics %}
-            <div class="deep-block">
-                <div class="mono" style="font-size:11px; font-weight:700; letter-spacing:0.06em; color:var(--ink);">02 &middot; HOW IT WORKS &amp; WHAT'S AT STAKE</div>
-                <p class="prose-measure">{{ deep.narrative.mechanics }}</p>
-            </div>
-            {% endif %}
-            {% if deep.narrative.historical_context %}
-            <div class="deep-block">
-                <div class="mono muted" style="font-size:11px; font-weight:700; letter-spacing:0.06em;">03 &middot; HISTORICAL CONTEXT &amp; HOW WE GOT HERE</div>
-                <p class="prose-measure">{{ deep.narrative.historical_context }}</p>
-                {% if deep.narrative.safe_wiki_url %}
-                <div class="mono muted" style="font-size:11.5px; margin-top:10px;">
-                    Background reference: <a href="{{ deep.narrative.safe_wiki_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">{{ deep.narrative.wiki_title or 'Wikipedia' }} &nearr;</a>
-                </div>
-                {% endif %}
-            </div>
-            {% endif %}
-        </div>
-    </section>
-    {% endif %}
-
-    <!-- LAYER 4: WHO IS INVOLVED -->
-    {% if deep.actors %}
-    <section id="actors" style="margin-bottom:26px;" aria-label="Who is involved">
-        <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Who Is Involved &amp; What They Hold</h2>
-        <div class="table-wrap">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Country / Group</th>
-                        <th>Role in This Story</th>
-                        <th>Key Strength / Data</th>
-                        <th>Main Risk</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for ac in deep.actors %}
-                    <tr>
-                        <td data-label="Actor">
-                            <a href="/country/{{ ac.iso3 }}" style="font-weight:700; text-decoration:underline; text-underline-offset:2px;">{{ ac.actor }}</a>
-                        </td>
-                        <td data-label="Position">{{ ac.position }}</td>
-                        <td data-label="Leverage" class="mono" style="font-size:12.5px;">{{ ac.leverage }}</td>
-                        <td data-label="Vulnerability">{{ ac.vulnerability }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
-    {% endif %}
-
-    <!-- LAYER 5: CAUSAL TRANSMISSION CHAIN & WINNERS / LOSERS -->
-    {% if deep.transmission or (deep.winners_losers and (deep.winners_losers.winners or deep.winners_losers.losers)) %}
-    <section id="transmission" style="margin-bottom:26px;" aria-label="Transmission chain and exposure board">
-        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">How This Hits the Real World</h2>
-
-        {% if deep.transmission %}
-        <div class="chain-grid">
-            {% for step in deep.transmission %}
-            <div class="chain-step">
-                <div class="chain-step-stage">{{ step.stage }}</div>
-                <div style="font-size:14px; line-height:1.45; color:var(--ink);">{{ step.detail }}</div>
-            </div>
-            {% endfor %}
-        </div>
-        {% endif %}
-
-        {% if deep.winners_losers and (deep.winners_losers.winners or deep.winners_losers.losers) %}
-        <div class="split-grid">
-            <div class="card" style="border-left:3px solid var(--kept);">
-                <div class="mono" style="font-size:11px; font-weight:700; color:var(--kept); margin-bottom:8px;">WHO BENEFITS</div>
                 <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
-                    {% for w in deep.winners_losers.winners %}<li>{{ w }}</li>{% endfor %}
+                    {% for item in dossier.confirmed %}<li>{{ item }}</li>{% endfor %}
                 </ul>
             </div>
-            <div class="card" style="border-left:3px solid var(--broken);">
-                <div class="mono" style="font-size:11px; font-weight:700; color:var(--broken); margin-bottom:8px;">WHO GETS HURT</div>
+            {% endif %}
+            {% if dossier.unverified %}
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h2 style="font-size:16px; margin:0;">Still Developing</h2>
+                    <span class="tag developing">Single Source</span>
+                </div>
                 <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
-                    {% for l in deep.winners_losers.losers %}<li>{{ l }}</li>{% endfor %}
+                    {% for item in dossier.unverified %}<li>{{ item }}</li>{% endfor %}
                 </ul>
             </div>
-        </div>
+            {% endif %}
+        </section>
         {% endif %}
-    </section>
-    {% endif %}
 
-    <!-- LAYER 6: WHAT HAPPENS NEXT -->
-    {% if deep.scenarios %}
-    <section id="scenarios" style="margin-bottom:26px;" aria-label="3 ways this could play out">
-        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">What Happens Next &mdash; 3 Possible Paths</h2>
-        <div class="scenario-grid">
-            {% for sc in deep.scenarios %}
-            <div class="card {% if loop.index == 1 %}scenario-baseline horizon-immediate{% elif loop.index == 2 %}scenario-escalation horizon-medium{% else %}scenario-offramp horizon-structural{% endif %}">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
-                    <strong style="font-size:15.5px;">{{ sc.path }}</strong>
-                    <span class="tag">{{ sc.tag }}</span>
-                </div>
-                <p style="font-size:14.5px; line-height:1.5; margin:0 0 10px;">{{ sc.summary }}</p>
-                <div class="mono muted" style="font-size:11.5px; border-top:1px dashed var(--line); padding-top:8px;">
-                    {{ sc.trigger }}
-                </div>
+        {% if dossier.divergent_claims %}
+        <section class="card" style="margin-bottom:26px; border-left:3px solid var(--partial);" aria-label="Where officials disagree">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <h2 style="font-size:17px; margin:0;">Where Officials Disagree</h2>
+                <span class="tag developing">Disputed</span>
             </div>
-            {% endfor %}
-        </div>
-
-        {% if dossier.impact_matrix.watch_triggers %}
-        <div class="card">
-            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:8px;">KEY DATES &amp; EVENTS TO WATCH</div>
             <div style="display:flex; flex-direction:column; gap:8px;">
-                {% for trig in dossier.impact_matrix.watch_triggers %}
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:6px; border-top:1px dashed var(--line);">
-                    <div>
-                        <span class="tag">{{ trig.date or 'Upcoming' }}</span>
-                        <span style="margin-left:8px; font-size:14.5px;">{{ trig.event }}</span>
+                {% for dc in dossier.divergent_claims %}
+                <div style="padding-top:6px; border-top:1px dashed var(--line); font-size:14.5px;">
+                    <span class="mono muted" style="font-size:11.5px;">{{ dc.source }}</span>
+                    <div style="margin-top:3px;">
+                        {% if dc.safe_url %}
+                        <a href="{{ dc.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ dc.claim }}</a>
+                        {% else %}{{ dc.claim }}{% endif %}
                     </div>
-                    {% if trig.safe_url %}
-                    <a href="/watcher?prefill={{ trig.safe_url | urlencode }}&amp;label={{ trig.event[:60] | urlencode }}" class="btn sm">Track Page Updates &rarr;</a>
-                    {% endif %}
                 </div>
                 {% endfor %}
             </div>
-        </div>
+        </section>
         {% endif %}
-    </section>
-    {% endif %}
 
-    <!-- LAYER 7A: HOW CAPITALS FRAME THIS (MULTI-REGION BLINDSPOT MATRIX) -->
-    {% if deep.regional_framing and deep.regional_framing.blocs %}
-    <section id="capitals" style="margin-bottom:26px;" aria-label="How different capitals frame this story">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-            <h2 style="font-size:var(--text-xl); margin:0;">How Different Regions Report This</h2>
-            <span class="mono muted" style="font-size:12px;">{{ deep.regional_framing.blocs | length }} region{% if deep.regional_framing.blocs | length != 1 %}s{% endif %}</span>
-        </div>
-        {% if deep.regional_framing.blindspot_note %}
-        <p class="muted" style="font-size:13.5px; margin:0 0 12px;">{{ deep.regional_framing.blindspot_note }}</p>
+        {% if deep.unknowns %}
+        <section class="card" style="margin-bottom:26px; border-left:3px solid var(--partial);" aria-label="What remains unconfirmed">
+            <div class="mono" style="font-size:11.5px; font-weight:700; color:var(--partial); margin-bottom:8px;">WHAT WE DON'T KNOW YET (UNCONFIRMED)</div>
+            <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
+                {% for unk in deep.unknowns %}<li>{{ unk }}</li>{% endfor %}
+            </ul>
+        </section>
         {% endif %}
-        <div class="framing-grid">
-            {% for bloc in deep.regional_framing.blocs %}
-            <div class="card" style="padding:14px 16px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-                    <span class="mono" style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--ink);">{{ bloc.bloc_label }}</span>
-                    <span class="tag">{{ bloc.source_count }} source{% if bloc.source_count != 1 %}s{% endif %}</span>
-                </div>
-                <div style="font-size:14.5px; font-weight:600; line-height:1.38; margin-bottom:6px;">
-                    {% if bloc.safe_url %}
-                    <a href="{{ bloc.safe_url }}" target="_blank" rel="noopener noreferrer" class="card-headline-link">{{ bloc.lead_headline }}</a>
-                    {% else %}{{ bloc.lead_headline }}{% endif %}
-                </div>
-                <div class="mono muted" style="font-size:11px;">Lead desk: {{ bloc.lead_source }}</div>
+
+        {% if deep.regional_framing and deep.regional_framing.blocs %}
+        <section id="capitals" style="margin-bottom:28px;" aria-label="How different capitals frame this story">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                <h2 style="font-size:var(--text-xl); margin:0;">How Different Regions Report This</h2>
+                <span class="mono muted" style="font-size:12px;">{{ deep.regional_framing.blocs | length }} region{% if deep.regional_framing.blocs | length != 1 %}s{% endif %}</span>
             </div>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
+            {% if deep.regional_framing.blindspot_note %}
+            <p class="muted" style="font-size:13.5px; margin:0 0 12px;">{{ deep.regional_framing.blindspot_note }}</p>
+            {% endif %}
+            <div class="framing-grid">
+                {% for bloc in deep.regional_framing.blocs %}
+                <div class="card" style="padding:14px 16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+                        <span class="mono" style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--ink);">{{ bloc.bloc_label }}</span>
+                        <span class="tag">{{ bloc.source_count }} source{% if bloc.source_count != 1 %}s{% endif %}</span>
+                    </div>
+                    <div style="font-size:14.5px; font-weight:600; line-height:1.38; margin-bottom:6px;">
+                        {% if bloc.safe_url %}
+                        <a href="{{ bloc.safe_url }}" target="_blank" rel="noopener noreferrer" class="card-headline-link">{{ bloc.lead_headline }}</a>
+                        {% else %}{{ bloc.lead_headline }}{% endif %}
+                    </div>
+                    <div class="mono muted" style="font-size:11px;">Lead desk: {{ bloc.lead_source }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
 
-    <!-- LAYER 7B: RADICAL HONESTY — WHAT REMAINS UNCONFIRMED -->
-    {% if deep.unknowns %}
-    <section class="card" style="margin-bottom:26px; border-left:3px solid var(--partial);" aria-label="What remains unconfirmed">
-        <div class="mono" style="font-size:11.5px; font-weight:700; color:var(--partial); margin-bottom:8px;">WHAT WE DON'T KNOW YET (UNCONFIRMED)</div>
-        <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
-            {% for unk in deep.unknowns %}<li>{{ unk }}</li>{% endfor %}
-        </ul>
-    </section>
-    {% endif %}
+        {% if facts %}
+        <section id="facts-sheet" style="margin-bottom:28px;" aria-label="Auditable fact and number sheet">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <h2 style="font-size:var(--text-xl); margin:0;">All Verified Numbers &amp; Data Sources</h2>
+                <span class="mono muted" style="font-size:12px;">Official public datasets</span>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Value</th>
+                            <th>Period</th>
+                            <th>Dataset</th>
+                            <th>Source</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in facts %}
+                        <tr>
+                            <td data-label="Metric">{{ f.metric_name }}</td>
+                            <td data-label="Value" class="mono" style="font-weight:600;">{{ f.metric_value }}</td>
+                            <td data-label="Period" class="mono">{{ f.period }}</td>
+                            <td data-label="Dataset" class="mono muted">{{ f.dataset_name }}</td>
+                            <td data-label="Source">
+                                {% if f.safe_source_url %}
+                                <a href="{{ f.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="mono accent-text" style="text-decoration:underline;">Verify &nearr;</a>
+                                {% else %}<span class="mono muted">Official</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        {% endif %}
 
-    <!-- LAYER 7C: INTERACTIVE ASK MERIDIAN ANALYST -->
-    <section id="ask-ai" class="ai-analyst-box" style="margin-bottom:32px;" aria-label="Ask Meridian Analyst">
-        <div style="margin-bottom:10px;">
-            <h2 style="font-size:17px; margin:0 0 2px;">Ask Meridian Analyst</h2>
-            <p class="muted" style="font-size:13.5px; margin:0;">Ask any follow-up question grounded strictly in this brief's verified sources and official numbers.</p>
-        </div>
+        {% if dossier.quotes or dossier.timeline %}
+        <section id="timeline" class="{% if dossier.quotes and dossier.timeline %}split-grid{% endif %}" aria-label="Primary quotes and timeline">
+            {% if dossier.quotes %}
+            <div class="card">
+                <h2 style="font-size:18px; margin-bottom:10px;">Primary Official Quotes</h2>
+                {% for q in dossier.quotes %}
+                <blockquote class="quote-box">
+                    "{{ q.quote }}"
+                    <footer class="mono muted" style="font-size:11.5px; margin-top:6px;">
+                        &mdash; {{ q.speaker or q.source }}{% if q.date %} ({{ q.date }}){% endif %}
+                        {% if q.safe_url %} &middot; <a href="{{ q.safe_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Source &nearr;</a>{% endif %}
+                    </footer>
+                </blockquote>
+                {% endfor %}
+            </div>
+            {% endif %}
 
-        <div class="chip-strip" style="margin-bottom:10px;">
-            {% for l_key, l_meta in analyst_lenses.items() %}
-            <button type="button" class="chip js-ask-lens" data-lens="{{ l_key }}">{{ l_meta.label }}</button>
-            {% endfor %}
-        </div>
-
-        <form id="askAnalystForm" style="display:flex; gap:8px; flex-wrap:wrap;">
-            <label for="askAnalystInput" class="sr-only">Ask a question about this geopolitical brief</label>
-            <input id="askAnalystInput" type="text" placeholder="Ask a question about this event..." style="flex:1; min-width:220px;">
-            <button type="submit" id="askAnalystSubmit" class="btn primary">Ask</button>
-        </form>
-
-        <div id="aiAnalystOutput" class="ai-output" aria-live="polite"></div>
-    </section>
-
-    <!-- ================= FACT CHECK & SOURCES ================= -->
-    <div id="receipts" style="border-top:2px solid var(--line); padding-top:24px; margin-bottom:20px;">
-        <div class="mono muted" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em;">FACT CHECK &amp; SOURCES</div>
+            {% if dossier.timeline %}
+            <div class="card">
+                <h2 style="font-size:18px; margin-bottom:10px;">Source Timeline</h2>
+                <div style="display:flex; flex-direction:column; gap:12px;">
+                    {% for ev in dossier.timeline %}
+                    <div style="border-left:2px solid {% if ev.source_tier == 1 %}var(--accent){% else %}var(--line){% endif %}; padding-left:12px;">
+                        <div class="mono muted" style="font-size:11px;">
+                            {{ ev.date }} &middot; {{ ev.source }}{% if ev.source_tier == 1 %} &middot; Official{% endif %}
+                        </div>
+                        <div style="font-size:14.5px; font-weight:500; margin-top:2px;">
+                            {% if ev.safe_url %}
+                            <a href="{{ ev.safe_url }}" target="_blank" rel="noopener noreferrer" class="card-headline-link">{{ ev.headline }}</a>
+                            {% else %}{{ ev.headline }}{% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </section>
+        {% endif %}
     </div>
 
-    {% if dossier.confirmed or dossier.unverified %}
-    <section class="{% if dossier.confirmed and dossier.unverified %}split-grid{% endif %}" style="margin-bottom:24px;" aria-label="Verification status">
-        {% if dossier.confirmed %}
-        <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h2 style="font-size:16px; margin:0;">Confirmed Facts</h2>
-                <span class="tag verified">Official / Multiple Sources</span>
-            </div>
-            <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
-                {% for item in dossier.confirmed %}<li>{{ item }}</li>{% endfor %}
-            </ul>
-        </div>
-        {% endif %}
-        {% if dossier.unverified %}
-        <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h2 style="font-size:16px; margin:0;">Still Developing</h2>
-                <span class="tag developing">Single Source</span>
-            </div>
-            <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
-                {% for item in dossier.unverified %}<li>{{ item }}</li>{% endfor %}
-            </ul>
-        </div>
-        {% endif %}
-    </section>
-    {% endif %}
-
-    {% if dossier.divergent_claims %}
-    <section class="card" style="margin-bottom:24px; border-left:3px solid var(--partial);" aria-label="Where officials disagree">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <h2 style="font-size:17px; margin:0;">Where Officials Disagree</h2>
-            <span class="tag developing">Disputed</span>
-        </div>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-            {% for dc in dossier.divergent_claims %}
-            <div style="padding-top:6px; border-top:1px dashed var(--line); font-size:14.5px;">
-                <span class="mono muted" style="font-size:11.5px;">{{ dc.source }}</span>
-                <div style="margin-top:3px;">
-                    {% if dc.safe_url %}
-                    <a href="{{ dc.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">{{ dc.claim }}</a>
-                    {% else %}{{ dc.claim }}{% endif %}
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% if facts %}
-    <section id="facts-sheet" style="margin-bottom:26px;" aria-label="Auditable fact and number sheet">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <h2 style="font-size:var(--text-xl); margin:0;">All Verified Numbers &amp; Data Sources</h2>
-            <span class="mono muted" style="font-size:12px;">Official public datasets</span>
-        </div>
-        <div class="table-wrap">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Metric</th>
-                        <th>Value</th>
-                        <th>Period</th>
-                        <th>Dataset</th>
-                        <th>Source</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for f in facts %}
-                    <tr>
-                        <td data-label="Metric">{{ f.metric_name }}</td>
-                        <td data-label="Value" class="mono" style="font-weight:600;">{{ f.metric_value }}</td>
-                        <td data-label="Period" class="mono">{{ f.period }}</td>
-                        <td data-label="Dataset" class="mono muted">{{ f.dataset_name }}</td>
-                        <td data-label="Source">
-                            {% if f.safe_source_url %}
-                            <a href="{{ f.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="mono accent-text" style="text-decoration:underline;">Verify &nearr;</a>
-                            {% else %}<span class="mono muted">Official</span>{% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
-    {% endif %}
-
-    {% if dossier.quotes or dossier.timeline %}
-    <section id="timeline" class="{% if dossier.quotes and dossier.timeline %}split-grid{% endif %}" aria-label="Primary quotes and timeline">
-        {% if dossier.quotes %}
-        <div class="card">
-            <h2 style="font-size:18px; margin-bottom:10px;">Primary Official Quotes</h2>
-            {% for q in dossier.quotes %}
-            <blockquote class="quote-box">
-                "{{ q.quote }}"
-                <footer class="mono muted" style="font-size:11.5px; margin-top:6px;">
-                    — {{ q.speaker or q.source }}{% if q.date %} ({{ q.date }}){% endif %}
-                    {% if q.safe_url %} · <a href="{{ q.safe_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Source &nearr;</a>{% endif %}
-                </footer>
-            </blockquote>
-            {% endfor %}
-        </div>
-        {% endif %}
-
-        {% if dossier.timeline %}
-        <div class="card">
-            <h2 style="font-size:18px; margin-bottom:10px;">Source Timeline</h2>
-            <div style="display:flex; flex-direction:column; gap:12px;">
-                {% for ev in dossier.timeline %}
-                <div style="border-left:2px solid {% if ev.source_tier == 1 %}var(--accent){% else %}var(--line){% endif %}; padding-left:12px;">
-                    <div class="mono muted" style="font-size:11px;">
-                        {{ ev.date }} · {{ ev.source }}{% if ev.source_tier == 1 %} · Official{% endif %}
-                    </div>
-                    <div style="font-size:14.5px; font-weight:500; margin-top:2px;">
-                        {% if ev.safe_url %}
-                        <a href="{{ ev.safe_url }}" target="_blank" rel="noopener noreferrer" class="card-headline-link">{{ ev.headline }}</a>
-                        {% else %}{{ ev.headline }}{% endif %}
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-        {% endif %}
-    </section>
-    {% endif %}
+    <!-- ================= ALWAYS VISIBLE BOTTOM: ZERO DEAD ENDS ================= -->
     {% if connected_stories %}
-    <section style="margin-top:34px; padding-top:24px; border-top:2px solid var(--line);" aria-label="Keep reading connected stories">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+    <section style="margin-top:42px; padding-top:28px; border-top:1px solid var(--line);" aria-label="Keep reading connected stories">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
             <h2 style="font-size:var(--text-xl); margin:0;">Keep Reading &mdash; Connected Stories</h2>
             <a href="/" class="mono accent-text" style="font-size:12px; text-decoration:underline;">All Top News &rarr;</a>
         </div>
         <div class="brief-grid">
             {% for rel in connected_stories %}
-            <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+            <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px; padding:20px;">
                 <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-                        <span class="tag">{{ rel.shared_reason }}</span>
-                        <span class="mono muted" style="font-size:11px;">Impact {{ rel.impact_score }}/100</span>
+                    <div class="mono muted" style="font-size:11px; margin-bottom:6px; display:flex; justify-content:space-between; gap:6px;">
+                        <span>{{ rel.shared_reason }}</span>
+                        <span>Impact {{ rel.impact_score }}</span>
                     </div>
-                    <h3 style="font-size:16px; line-height:1.35; margin:0 0 6px;">
+                    <h3 style="font-size:16.5px; line-height:1.35; margin:0 0 6px;">
                         <a href="/brief/{{ rel.slug }}" class="card-headline-link">{{ rel.title }}</a>
                     </h3>
                 </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px dashed var(--line);">
-                    <span class="mono muted" style="font-size:11px;">{{ rel.event_date }} · {{ rel.source_count }} source{% if rel.source_count != 1 %}s{% endif %}</span>
-                    <a href="/brief/{{ rel.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read Brief &rarr;</a>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid var(--line);">
+                    <span class="mono muted" style="font-size:11px;">{{ rel.event_date }} &middot; {{ rel.source_count }} source{% if rel.source_count != 1 %}s{% endif %}</span>
+                    <a href="/brief/{{ rel.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read &rarr;</a>
                 </div>
             </article>
             {% endfor %}
@@ -616,7 +667,7 @@
     {% endif %}
 
     {% if next_story %}
-    <section class="card" style="margin-top:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;" aria-label="Next big story">
+    <section class="card" style="margin-top:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:20px;" aria-label="Next big story">
         <div>
             <div class="mono muted" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">NEXT BIG STORY &middot; IMPACT {{ next_story.impact_score }}/100</div>
             <div style="font-size:17px; font-weight:600; margin-top:4px;">
@@ -640,7 +691,62 @@
     var storyMapSpec = {{ story_map_json | safe if story_map_json else 'null' }};
     var readMinutes = {{ read_minutes | tojson }};
 
-    // 0A. Reading Progress Hairline
+    function esc(s) {
+        return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    // 0A. 3-Mode Calm Reader Tabs + Automatic ECharts Resize + Hash Deep-Linking
+    var modeTabs = Array.prototype.slice.call(document.querySelectorAll('.brief-mode-tab'));
+    var modePanels = {
+        story: document.getElementById('panel-story'),
+        data: document.getElementById('panel-data'),
+        sources: document.getElementById('panel-sources')
+    };
+    function setMode(mode, scrollToBar) {
+        if (!modePanels[mode]) mode = 'story';
+        modeTabs.forEach(function (t) {
+            var active = t.getAttribute('data-mode') === mode;
+            t.classList.toggle('active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        Object.keys(modePanels).forEach(function (k) {
+            if (modePanels[k]) modePanels[k].hidden = (k !== mode);
+        });
+        if (mode === 'data' && typeof window.meridianResizeCharts === 'function') {
+            requestAnimationFrame(function () { window.meridianResizeCharts(); });
+        }
+        if (scrollToBar) {
+            var bar = document.querySelector('.brief-mode-bar');
+            if (bar) bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+    modeTabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+            setMode(t.getAttribute('data-mode') || 'story', false);
+        });
+    });
+    document.querySelectorAll('.js-jump-mode').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            setMode(btn.getAttribute('data-target-mode') || 'story', true);
+        });
+    });
+    // Support existing anchor hashes (#charts, #data-impact, #shock-sim, #ask-ai, #receipts, #facts-sheet)
+    var initHash = (window.location.hash || '').replace('#', '').toLowerCase();
+    if (['data', 'data-impact', 'charts', 'shock-sim', 'actors', 'transmission'].indexOf(initHash) !== -1) {
+        setMode('data', false);
+    } else if (['sources', 'ask-ai', 'receipts', 'facts-sheet', 'timeline', 'capitals'].indexOf(initHash) !== -1) {
+        setMode('sources', false);
+    }
+
+    // Close "More" menu when clicking outside
+    var moreMenu = document.getElementById('briefMoreMenu');
+    if (moreMenu) {
+        document.addEventListener('click', function (e) {
+            if (moreMenu.open && !moreMenu.contains(e.target)) moreMenu.open = false;
+        });
+    }
+
+    // 0B. Top 2px Reading Progress Hairline
     var progFill = document.getElementById('readProgressFill');
     if (progFill) {
         function syncProgress() {
@@ -653,7 +759,7 @@
         syncProgress();
     }
 
-    // 0B. 1-Click Listen to Brief (Free Browser Web Speech API)
+    // 0C. 1-Click Listen to Brief (Free Browser Web Speech API)
     var listenBtn = document.getElementById('listenBriefBtn');
     if (listenBtn) {
         if (!('speechSynthesis' in window) || !listenText) {
@@ -685,7 +791,7 @@
         }
     }
 
-    // 0C. Affected-Region Mini-Map (Reuses Bundled India-POV Natural Earth GeoJSON)
+    // 0D. Affected-Region Mini-Map (Reuses Bundled India-POV Natural Earth GeoJSON)
     if (storyMapSpec && document.getElementById('storyLocatorMap')) {
         var NS = 'http://www.w3.org/2000/svg';
         var EU_SET = ['AUT','BEL','BGR','HRV','CYP','CZE','DNK','EST','FIN','FRA','DEU','GRC','HUN','IRL','ITA','LVA','LTU','LUX','MLT','NLD','POL','PRT','ROU','SVK','SVN','ESP','SWE'];
@@ -755,7 +861,7 @@
         }).catch(function () {});
     }
 
-    // 0D. Plain-English Term Tooltips inside Deep Brief & Impact sections
+    // 0E. Plain-English Term Tooltips inside Narrative & Impact sections
     (function () {
         var GLOSSARY = {
             'chokepoint': 'A narrow sea lane (like Hormuz or Suez) where global oil or cargo ships must pass.',
@@ -799,10 +905,7 @@
         });
     })();
 
-    function esc(s) {
-        return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    }
-
+    // 1. Social Copy, Save, Markdown, Citation & On-Demand Deepen
     var copySocialBtn = document.getElementById('copySocialBtn');
     if (copySocialBtn) {
         copySocialBtn.addEventListener('click', async function () {
@@ -815,7 +918,6 @@
         });
     }
 
-    // 1. Export Pack & Bookmark Toolbar (Save Brief, Markdown, Citation, Print/PDF, On-Demand Deepen)
     var saveBtn = document.getElementById('saveBriefBtn');
     if (saveBtn) {
         var SAVED_KEY = 'meridian_saved_briefs';
@@ -825,8 +927,7 @@
         }
         function syncSaveBtn() {
             var exists = loadSaved().some(function (x) { return x.slug === slug; });
-            saveBtn.textContent = exists ? 'Saved' : 'Save Brief';
-            saveBtn.classList.toggle('active', exists);
+            saveBtn.textContent = exists ? 'Saved to My Desk' : 'Save Brief';
         }
         saveBtn.addEventListener('click', function () {
             var arr = loadSaved();
@@ -866,28 +967,6 @@
                 copyCiteBtn.textContent = 'Copied Citation';
                 setTimeout(function () { copyCiteBtn.textContent = 'Copy Citation'; }, 1800);
             } catch (e) {}
-        });
-    }
-
-    // Scroll-spy active section highlight on sticky jump bar
-    var jumpLinks = Array.prototype.slice.call(document.querySelectorAll('.jump-link'));
-    if (jumpLinks.length && 'IntersectionObserver' in window) {
-        var linkById = {};
-        jumpLinks.forEach(function (a) {
-            var id = (a.getAttribute('href') || '').replace('#', '');
-            if (id) linkById[id] = a;
-        });
-        var obs = new IntersectionObserver(function (entries) {
-            entries.forEach(function (ent) {
-                if (ent.isIntersecting && linkById[ent.target.id]) {
-                    jumpLinks.forEach(function (a) { a.classList.remove('active'); });
-                    linkById[ent.target.id].classList.add('active');
-                }
-            });
-        }, { rootMargin: '-120px 0px -65% 0px', threshold: 0 });
-        Object.keys(linkById).forEach(function (id) {
-            var sec = document.getElementById(id);
-            if (sec) obs.observe(sec);
         });
     }
 
@@ -990,7 +1069,7 @@
 
     function renderAnswer(data) {
         var lines = String(data.answer || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-        var html = '<div class="mono muted" style="font-size:11px; margin-bottom:8px;">MERIDIAN ANALYST · VERIFIED AGAINST BRIEF DATA</div>';
+        var html = '<div class="mono muted" style="font-size:11px; margin-bottom:8px;">MERIDIAN ANALYST &middot; VERIFIED AGAINST BRIEF DATA</div>';
         lines.forEach(function (ln) {
             if (ln.indexOf('- ') === 0) {
                 html += '<div style="margin:4px 0 4px 10px;">&bull; ' + esc(ln.slice(2)) + '</div>';

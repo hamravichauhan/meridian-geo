@@ -275,6 +275,17 @@
     });
   }
 
+  function resizeVisibleCharts() {
+    document.querySelectorAll(".js-meridian-chart").forEach((stage) => {
+      if (stage.offsetParent !== null) {
+        renderChartEl(stage);
+        const inst = window.echarts && window.echarts.getInstanceByDom(stage);
+        if (inst) inst.resize();
+      }
+    });
+  }
+  window.meridianResizeCharts = resizeVisibleCharts;
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initAll);
   } else {

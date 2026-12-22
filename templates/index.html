@@ -5,105 +5,80 @@
 {% endblock %}
 
 {% block content %}
-<!-- LIVE WIRE Breaking Strip (Pauses on Hover, Respects Reduced Motion) -->
-{% if live_wire %}
-<div class="live-wire-bar" role="region" aria-label="Latest breaking news wire">
-    <span class="live-wire-label"><span class="live-dot" aria-hidden="true"></span>LIVE WIRE</span>
-    <div class="live-wire-viewport">
-        <div class="live-wire-track">
-            {% for item in live_wire %}
-            <a href="/brief/{{ item.slug }}" class="live-wire-item">
-                <span class="lw-age">{{ item.age_label }}</span>
-                <span class="lw-title">{{ item.title }}</span>
-                <span class="mono accent-text" style="font-size:11px; font-weight:700;">{{ item.impact_score }}</span>
-                <span class="lw-sep" aria-hidden="true">|</span>
-            </a>
-            {% endfor %}
-            {% for item in live_wire %}
-            <a href="/brief/{{ item.slug }}" class="live-wire-item" aria-hidden="true" tabindex="-1">
-                <span class="lw-age">{{ item.age_label }}</span>
-                <span class="lw-title">{{ item.title }}</span>
-                <span class="mono accent-text" style="font-size:11px; font-weight:700;">{{ item.impact_score }}</span>
-                <span class="lw-sep" aria-hidden="true">|</span>
-            </a>
-            {% endfor %}
-        </div>
-    </div>
-</div>
-{% endif %}
-
-<!-- WORLD PULSE Live Official Macro Strip -->
-{% if world_pulse and not q %}
-<div class="world-pulse-bar" role="region" aria-label="World pulse live macro indicators">
-    {% for wp in world_pulse %}
-    <a href="{{ wp.url }}" class="pulse-pill">
-        <span class="pulse-pill-lbl">{{ wp.label }}</span>
-        <span class="pulse-pill-val">{{ wp.value }}</span>
-        <span class="pulse-pill-sub">{{ wp.sub }}</span>
-    </a>
-    {% endfor %}
-</div>
-{% endif %}
-
-<!-- Focus Lens Control (1 of 2 Clean Homepage Controls) -->
-<div class="focus-bar" role="navigation" aria-label="Focus lens" style="margin-bottom:0;">
-    <span class="mono muted" style="font-size:11.5px; font-weight:600; flex-shrink:0;">FOCUS:</span>
-    <div class="chip-strip" style="flex:1; padding-bottom:0;">
-        {% for f_code, f_lbl in focus_presets %}
-        <a href="/{% if f_code %}?focus={{ f_code }}{% endif %}" class="chip js-focus-link {% if active_focus == f_code and not active_region %}active{% endif %}" data-focus="{{ f_code }}" style="min-height:34px; padding:4px 11px;">{{ f_lbl }}</a>
+<!-- 1. CALM SINGLE-LINE LIVE STRIP (World Pulse + Latest Breaking Story, Zero Moving Marquee) -->
+{% if (world_pulse and not q) or live_wire %}
+<div class="calm-live-strip" role="region" aria-label="Live world pulse and latest update">
+    {% if world_pulse and not q %}
+    <div class="calm-pulse-inline">
+        {% for wp in world_pulse[:4] %}
+        <a href="{{ wp.url }}" class="calm-pulse-item">
+            <span>{{ wp.label }}</span>
+            <strong>{{ wp.value }}</strong>
+        </a>
         {% endfor %}
     </div>
-    <form method="get" action="/" style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
-        {% if active_pillar %}<input type="hidden" name="pillar" value="{{ active_pillar }}">{% endif %}
-        {% if active_focus %}<input type="hidden" name="focus" value="{{ active_focus }}">{% endif %}
-        <label for="searchInput" class="sr-only">Search intelligence briefs</label>
-        <input id="searchInput" type="search" name="q" value="{{ q }}" placeholder="Search briefs, countries..." style="width:200px; min-height:36px; padding:6px 10px;">
-        <button type="submit" class="btn primary sm" style="min-height:36px;">Search</button>
-        {% if q or active_pillar or active_region or active_focus %}<a href="/" class="btn sm js-focus-reset" style="min-height:36px;">Reset</a>{% endif %}
-    </form>
+    {% endif %}
+    {% if live_wire %}
+    <a href="/brief/{{ live_wire[0].slug }}" class="calm-latest-inline">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">LATEST</span>
+        <span class="calm-latest-title">{{ live_wire[0].title }}</span>
+        <span class="mono muted" style="font-size:11px;">{{ live_wire[0].age_label }}</span>
+    </a>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- 2. QUIET FOCUS BAR (Search Lives Cleanly in Header via Search / or Cmd+K) -->
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:24px;">
+    <div class="chip-strip" role="navigation" aria-label="Focus lens" style="padding-bottom:0; align-items:center;">
+        <span class="mono muted" style="font-size:11px; margin-right:2px; flex-shrink:0;">FOCUS:</span>
+        {% for f_code, f_lbl in focus_presets %}
+        <a href="/{% if f_code %}?focus={{ f_code }}{% endif %}" class="chip js-focus-link {% if active_focus == f_code and not active_region %}active{% endif %}" data-focus="{{ f_code }}" style="min-height:34px; padding:4px 12px;">{{ f_lbl }}</a>
+        {% endfor %}
+        {% if q or active_pillar or active_region or active_focus %}
+        <a href="/" class="chip js-focus-reset" style="min-height:34px; padding:4px 12px; border-style:dashed;">Clear Filter</a>
+        {% endif %}
+    </div>
+    <a href="/daily" class="mono accent-text" style="font-size:12px; font-weight:600; white-space:nowrap;">Today's Top 5 &rarr;</a>
 </div>
 
-<!-- Quiet Authoritative Trust Masthead -->
-<div class="trust-masthead">
-    <span>Updated every 15 min from 46 global &amp; official sources &middot; Numbers backed by World Bank, IMF, BIS &amp; WITS</span>
-    <a href="/daily" class="accent-text" style="font-weight:600;">Today's Top 5 &rarr;</a>
-</div>
-
-<!-- 1. BROADSHEET LEAD STORY + LIVE STORY DATA -->
+<!-- 3. BROADSHEET HERO: LEAD STORY + FEATURED OFFICIAL CHART -->
 {% if dossiers %}
     {% set lead = dossiers[0] %}
-    <section aria-label="Top geopolitical event" style="margin-bottom:32px;">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+    <section aria-label="Top geopolitical event" style="margin-bottom:40px;">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
             <h1 style="font-size:var(--text-xl); margin:0; letter-spacing:-0.02em;">
-                {% if active_focus %}Top {{ focus_label }} Impact Brief{% elif active_region %}Top Brief — {{ active_region.replace('_', ' ').title() }}{% elif q %}Search Results for "{{ q }}"{% else %}Moving the World Today{% endif %}
+                {% if active_focus %}Top {{ focus_label }} Impact Brief{% elif active_region %}Top Brief &mdash; {{ active_region.replace('_', ' ').title() }}{% elif q %}Search Results for "{{ q }}"{% else %}Moving the World Today{% endif %}
             </h1>
-            <span class="mono muted" style="font-size:11.5px;">Ranked by world impact and verified sources</span>
+            <span class="mono muted" style="font-size:11.5px;">{% if active_sort == 'latest' %}Sorted by newest updates{% else %}Ranked by global impact{% endif %}</span>
         </div>
 
         <div class="hero-grid" style="margin-bottom:0;">
-            <article class="lead-card" style="padding:26px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                    <span class="mono accent-text" style="font-size:11.5px; font-weight:700; letter-spacing:0.04em;">{{ lead.pillar_label | upper }} · {{ lead.event_date }}</span>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                        {% if lead.impact_score %}<span class="tag {% if lead.impact_tier == 'HIGH' %}verified{% else %}developing{% endif %}">IMPACT {{ lead.impact_score }}/100</span>{% endif %}
-                        {% for c in lead.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
-                    </div>
+            <article class="lead-card" style="padding:28px;">
+                <div class="mono muted" style="font-size:11.5px; margin-bottom:10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <span class="accent-text" style="font-weight:700;">{{ lead.pillar_label | upper }}</span>
+                    <span>&middot;</span>
+                    <span>{{ lead.age_label }}</span>
+                    {% if lead.impact_score %}<span>&middot;</span><strong style="color:var(--ink);">IMPACT {{ lead.impact_score }}/100</strong>{% endif %}
                 </div>
-                <h2 style="font-size:clamp(1.35rem, 2.2vw, 1.75rem); line-height:1.25; margin-bottom:12px;">
+                <h2 style="font-size:clamp(1.4rem, 2.3vw, 1.8rem); line-height:1.24; margin-bottom:14px;">
                     <a href="/brief/{{ lead.slug }}" class="card-headline-link">{{ lead.title }}</a>
                 </h2>
                 {% if lead.bullets %}
-                <ul class="brief-bullets" style="font-size:15.5px; line-height:1.6;">
-                    {% for b in lead.bullets[:3] %}<li>{{ b }}</li>{% endfor %}
+                <ul class="brief-bullets" style="font-size:15.5px; line-height:1.62; color:var(--muted);">
+                    {% for b in lead.bullets[:2] %}<li>{{ b }}</li>{% endfor %}
                 </ul>
                 {% endif %}
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:18px; padding-top:12px; border-top:1px solid var(--line);">
-                    <span class="mono muted" style="font-size:12px;">{{ lead.region_label }} · {{ lead.source_count }} source{% if lead.source_count != 1 %}s{% endif %}{% if lead.fact_count %} · {{ lead.fact_count }} official metrics{% endif %}</span>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:20px; padding-top:14px; border-top:1px solid var(--line);">
+                    <span class="mono muted" style="font-size:12px;">
+                        {{ lead.source_count }} source{% if lead.source_count != 1 %}s{% endif %}{% if lead.fact_count %} &middot; {{ lead.fact_count }} official metrics{% endif %}
+                    </span>
                     <a href="/brief/{{ lead.slug }}" class="btn primary sm">Read Full Brief &rarr;</a>
                 </div>
             </article>
 
-            <aside class="card" aria-label="Featured live chart" style="padding:22px;">
+            <aside class="card" aria-label="Featured live chart" style="padding:24px;">
                 {% if lead_chart %}
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
                     <span class="mono muted" style="font-size:11px; font-weight:600;">STORY DATA</span>
@@ -114,7 +89,7 @@
                 <div class="chart-stage js-meridian-chart" style="height:230px;" data-chart-spec="{{ lead_chart.spec_json }}"></div>
                 <div class="chart-toolbar">
                     <a href="/api/v1/charts/{{ lead_chart.id }}.csv" class="btn sm">Download CSV</a>
-                    <a href="/brief/{{ lead.slug }}#charts" class="mono accent-text" style="font-size:12px; font-weight:600;">All charts &rarr;</a>
+                    <a href="/brief/{{ lead.slug }}#data-impact" class="mono accent-text" style="font-size:12px; font-weight:600;">Explore Data &rarr;</a>
                 </div>
                 {% else %}
                 <span class="mono muted" style="font-size:11px; font-weight:600;">COMPARE COUNTRIES</span>
@@ -123,7 +98,7 @@
                     Compare 5-year trade between countries, central bank interest rates, energy imports, and live world hotspots.
                 </p>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <a href="/compare?a=IND&amp;b=USA" class="btn sm primary">India vs US</a>
+                    <a href="/compare/india-vs-united-states" class="btn sm primary">India vs US</a>
                     <a href="/map" class="btn sm">World Map</a>
                     <a href="/countries" class="btn sm">By Country</a>
                 </div>
@@ -139,9 +114,9 @@
     </section>
 {% endif %}
 
-<!-- 2. TOPIC TABS + TOP IMPACT / LATEST TOGGLE -->
-<section aria-label="Browse news by topic" style="margin-bottom:36px;">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; padding-bottom:10px; border-bottom:1px solid var(--line);">
+<!-- 4. CALM TOPIC TABS + TOP IMPACT / LATEST TOGGLE + CLEAN DATA CARDS -->
+<section aria-label="Browse news by topic" style="margin-bottom:42px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; padding-bottom:12px; border-bottom:1px solid var(--line);">
         <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
             <h2 style="font-size:var(--text-lg); margin:0;">Browse by Topic</h2>
             <div class="sort-switch" role="navigation" aria-label="Sort news">
@@ -158,110 +133,63 @@
     </div>
 
     {% if dossiers | length > 1 %}
-    {% set spotlight_items = dossiers[1:4] %}
-    {% set grid_items = dossiers[4:] %}
-    <div class="spotlight-grid">
-        {% for d in spotlight_items %}
-        <article class="card pillar-stripe-{{ d.pillar }}" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+    {% set feed_items = dossiers[1:] %}
+    <div id="mainBriefGrid" class="brief-grid">
+        {% for d in feed_items %}
+        <article class="card js-feed-card {% if loop.index > 8 %}feed-card-hidden{% endif %}" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px; padding:22px;">
             <div>
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-                    <span class="mono muted" style="font-size:11px;">{{ d.pillar_label | upper }} · {{ d.age_label }}</span>
-                    <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                        {% if d.is_new %}<span class="tag tag-fresh">NEW</span>{% endif %}
-                        {% if d.impact_score %}<span class="tag {% if d.impact_tier == 'HIGH' %}verified{% endif %}">{{ d.impact_score }}/100</span>{% endif %}
-                    </div>
+                <div class="mono muted" style="font-size:11px; margin-bottom:8px; display:flex; justify-content:space-between; gap:8px;">
+                    <span>{{ d.pillar_label | upper }} &middot; {{ d.age_label }}</span>
+                    {% if d.impact_score %}<span>Impact {{ d.impact_score }}</span>{% endif %}
                 </div>
-                <h3 style="font-size:16.5px; line-height:1.32; margin-bottom:8px;">
+                <h3 style="font-size:18px; line-height:1.34; margin-bottom:8px;">
                     <a href="/brief/{{ d.slug }}" class="card-headline-link">{{ d.title }}</a>
                 </h3>
                 {% if d.bullets %}
-                <p class="muted" style="font-size:14px; line-height:1.5; margin:0;">{{ d.bullets[0][:155] }}{% if d.bullets[0] | length > 155 %}&hellip;{% endif %}</p>
-                {% endif %}
-                {% if d.top_fact or d.sparkline %}
-                <div class="card-stat-row">
-                    <div class="card-stat-meta">
-                        {% if d.top_fact %}
-                        <span class="card-stat-val">{{ d.top_fact.value }}</span>
-                        <span class="card-stat-lbl">{{ d.top_fact.name }}</span>
-                        {% else %}
-                        <span class="card-stat-val">{{ d.chart_count }} Chart{% if d.chart_count != 1 %}s{% endif %}</span>
-                        <span class="card-stat-lbl">Verified official trend</span>
-                        {% endif %}
-                    </div>
-                    {% if d.sparkline %}
-                    <div class="spark-wrap">
-                        {{ d.sparkline.svg | safe }}
-                        {% if d.sparkline.delta %}<span class="spark-delta spark-{{ d.sparkline.direction }}">{{ d.sparkline.delta }}</span>{% endif %}
-                    </div>
-                    {% endif %}
-                </div>
+                <p class="muted line-clamp-2" style="font-size:14.5px; line-height:1.58; margin:0;">{{ d.bullets[0] }}</p>
                 {% endif %}
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; padding-top:8px; border-top:1px solid var(--line);">
-                <span class="mono muted" style="font-size:11px;">{{ d.source_count }} source{% if d.source_count != 1 %}s{% endif %} · {{ d.region_count }} region{% if d.region_count != 1 %}s{% endif %}</span>
-                <a href="/brief/{{ d.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read &rarr;</a>
+
+            <div class="card-calm-footer">
+                {% if d.top_fact %}
+                <div class="card-calm-stat">
+                    <strong>{{ d.top_fact.value }}</strong>
+                    <span>{{ d.top_fact.name }}</span>
+                </div>
+                {% else %}
+                <span class="mono muted" style="font-size:11.5px;">{{ d.source_count }} source{% if d.source_count != 1 %}s{% endif %}{% if d.region_count > 1 %} &middot; {{ d.region_count }} regions{% endif %}</span>
+                {% endif %}
+
+                {% if d.sparkline %}
+                <div class="spark-wrap" title="Verified official trend">
+                    {{ d.sparkline.svg | safe }}
+                    {% if d.sparkline.delta %}<span class="spark-delta spark-{{ d.sparkline.direction }}">{{ d.sparkline.delta }}</span>{% endif %}
+                </div>
+                {% else %}
+                <a href="/brief/{{ d.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600; flex-shrink:0;">Read &rarr;</a>
+                {% endif %}
             </div>
         </article>
         {% endfor %}
     </div>
 
-    {% if grid_items %}
-    <div class="brief-grid">
-        {% for d in grid_items %}
-        <article class="card pillar-stripe-{{ d.pillar }}" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
-            <div>
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-                    <span class="mono muted" style="font-size:11px;">{{ d.pillar_label | upper }} · {{ d.age_label }}</span>
-                    <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                        {% if d.is_new %}<span class="tag tag-fresh">NEW</span>{% endif %}
-                        {% if d.impact_score %}<span class="tag {% if d.impact_tier == 'HIGH' %}verified{% endif %}">IMPACT {{ d.impact_score }}</span>{% endif %}
-                        {% for c in d.countries[:2] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
-                    </div>
-                </div>
-                <h3 style="font-size:17.5px; line-height:1.32; margin-bottom:8px;">
-                    <a href="/brief/{{ d.slug }}" class="card-headline-link">{{ d.title }}</a>
-                </h3>
-                {% if d.bullets %}
-                <p class="muted" style="font-size:14.5px; line-height:1.55; margin:0;">{{ d.bullets[0] }}</p>
-                {% endif %}
-                {% if d.top_fact or d.sparkline %}
-                <div class="card-stat-row">
-                    <div class="card-stat-meta">
-                        {% if d.top_fact %}
-                        <span class="card-stat-val">{{ d.top_fact.value }}</span>
-                        <span class="card-stat-lbl">{{ d.top_fact.name }}</span>
-                        {% else %}
-                        <span class="card-stat-val">{{ d.chart_count }} Official Chart{% if d.chart_count != 1 %}s{% endif %}</span>
-                        <span class="card-stat-lbl">Interactive trend inside</span>
-                        {% endif %}
-                    </div>
-                    {% if d.sparkline %}
-                    <div class="spark-wrap">
-                        {{ d.sparkline.svg | safe }}
-                        {% if d.sparkline.delta %}<span class="spark-delta spark-{{ d.sparkline.direction }}">{{ d.sparkline.delta }}</span>{% endif %}
-                    </div>
-                    {% endif %}
-                </div>
-                {% endif %}
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px solid var(--line);">
-                <span class="mono muted" style="font-size:11.5px;">{{ d.region_label }} · {{ d.source_count }} source{% if d.source_count != 1 %}s{% endif %}{% if d.region_count > 1 %} · {{ d.region_count }} regions{% endif %}</span>
-                <a href="/brief/{{ d.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read Brief &rarr;</a>
-            </div>
-        </article>
-        {% endfor %}
+    {% if feed_items | length > 8 %}
+    <div style="text-align:center; margin-top:22px;">
+        <button type="button" id="showMoreBriefsBtn" class="btn">
+            Show More Stories ({{ feed_items | length - 8 }} more)
+        </button>
     </div>
     {% endif %}
     {% endif %}
 </section>
 
-<!-- 3. QUIET REGIONAL & COUNTRY DIRECTORY (Tucked Cleanly Below Main Feed) -->
+<!-- 5. QUIET REGIONAL & COUNTRY DIRECTORY -->
 {% if (regions_summary or top_countries) and not q %}
-<section class="card" style="margin-bottom:28px; background:var(--surface-subtle);" aria-label="Regional and country index">
+<section class="card" style="margin-bottom:28px; background:var(--surface-subtle); padding:22px;" aria-label="Regional and country index">
     <div class="split-grid">
         {% if regions_summary %}
         <div>
-            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
                 <h2 style="font-size:12px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">By Region</h2>
                 {% if active_region %}<a href="/" class="mono accent-text" style="font-size:11.5px;">Clear</a>{% endif %}
             </div>
@@ -276,7 +204,7 @@
         {% endif %}
         {% if top_countries %}
         <div>
-            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
                 <h2 style="font-size:12px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">By Country</h2>
                 <a href="/countries" class="mono accent-text" style="font-size:11.5px;">All countries &rarr;</a>
             </div>
@@ -293,11 +221,11 @@
 </section>
 {% endif %}
 
-<!-- 4. DAILY HABIT / FOLLOW STRIP -->
-<section class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; border-left:3px solid var(--accent);" aria-label="Daily intelligence digest">
+<!-- 6. DAILY HABIT STRIP -->
+<section class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; border-left:3px solid var(--accent); padding:22px;" aria-label="Daily intelligence digest">
     <div>
-        <div class="mono accent-text" style="font-size:11px; font-weight:700; margin-bottom:4px;">DAILY RITUAL · ZERO NOISE</div>
-        <div style="font-size:16.5px; font-weight:600;">Read the 60-Second World Brief every morning — or track official policy pages automatically.</div>
+        <div class="mono accent-text" style="font-size:11px; font-weight:700; margin-bottom:4px;">DAILY BRIEF</div>
+        <div style="font-size:16.5px; font-weight:600;">Read the 60-Second World Brief every morning &mdash; or track official policy pages automatically.</div>
     </div>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <a href="/daily" class="btn sm primary">Open Daily Brief &rarr;</a>
@@ -311,7 +239,7 @@
 (function () {
     var KEY = 'meridian_focus';
     var url = new URL(window.location.href);
-    var hasParams = url.searchParams.has('focus') || url.searchParams.has('pillar') || url.searchParams.has('region') || url.searchParams.has('q');
+    var hasParams = url.searchParams.has('focus') || url.searchParams.has('pillar') || url.searchParams.has('region') || url.searchParams.has('q') || url.searchParams.has('sort');
 
     if (url.searchParams.has('focus')) {
         localStorage.setItem(KEY, url.searchParams.get('focus') || '');
@@ -333,6 +261,16 @@
             localStorage.setItem(KEY, '');
         });
     });
+
+    var moreBtn = document.getElementById('showMoreBriefsBtn');
+    if (moreBtn) {
+        moreBtn.addEventListener('click', function () {
+            document.querySelectorAll('.js-feed-card.feed-card-hidden').forEach(function (el) {
+                el.classList.remove('feed-card-hidden');
+            });
+            moreBtn.parentNode.removeChild(moreBtn);
+        });
+    }
 })();
 </script>
 {% endblock %}

@@ -202,13 +202,14 @@ class TestPhase17LiveWireAndImmersiveUX(unittest.TestCase):
         home = client.get("/")
         self.assertEqual(home.status_code, 200)
         html = home.text
-        self.assertIn("LIVE WIRE", html)
+        self.assertIn("calm-live-strip", html)
+        self.assertIn("LATEST", html)
         self.assertIn("Brent Crude", html)
         self.assertIn("$82.40/bbl", html)
         self.assertIn("Top Impact", html)
         self.assertIn("Latest", html)
         self.assertIn("spark-svg", html)
-        self.assertIn("pillar-stripe-trade", html)
+        self.assertIn("card-calm-footer", html)
         self.assertNotIn("cm-kamal-yojana-scooties-noise", html)
 
         # Latest sort puts the freshest updated_at brief first as the hero lead
@@ -235,6 +236,14 @@ class TestPhase17LiveWireAndImmersiveUX(unittest.TestCase):
         self.assertIn("WHERE THIS STORY HITS", html)
         self.assertIn("Strait of Hormuz", html)
         self.assertIn("geo-term", html)
+        # Phase 18: 3-mode calm reader tabs + More menu + full SEO DOM presence
+        self.assertIn('id="tab-story"', html)
+        self.assertIn('id="tab-data"', html)
+        self.assertIn('id="tab-sources"', html)
+        self.assertIn('id="briefMoreMenu"', html)
+        self.assertIn('id="panel-story"', html)
+        self.assertIn('id="panel-data"', html)
+        self.assertIn('id="panel-sources"', html)
 
         daily = client.get("/daily")
         self.assertEqual(daily.status_code, 200)
