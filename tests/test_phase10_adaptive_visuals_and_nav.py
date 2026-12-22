@@ -150,9 +150,9 @@ class TestPhase10AdaptiveVisualsAndNav(unittest.TestCase):
         self.assertEqual(home.status_code, 200)
         self.assertIn("FOCUS:", home.text)
         self.assertIn("Moving the World Today", home.text)
-        self.assertIn("By Region", home.text)
-        self.assertIn("By Country", home.text)
+        self.assertIn("All Countries", home.text)
         self.assertIn("Browse by Topic", home.text)
+        self.assertNotIn("Track Pages", home.text)
 
         ind_focus = self.client.get("/?focus=IND")
         self.assertEqual(ind_focus.status_code, 200)

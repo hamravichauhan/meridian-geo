@@ -51,11 +51,6 @@
         <!-- Streamlined Action Row: Country Pivots + 2 Primary Actions + More Menu -->
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                {% if parent_arc %}
-                <a href="/arcs" class="chip" style="min-height:34px; padding:4px 10px; border-color:var(--accent); color:var(--accent-text);">
-                    Story Arc: {{ parent_arc.title }} ({{ parent_arc.chapter_count }}) &rarr;
-                </a>
-                {% endif %}
                 {% for c in dossier.countries[:3] %}
                 <a href="/country/{{ c }}" class="chip" title="{{ country_names.get(c, c) }} Exposure" style="min-height:34px; padding:4px 10px;">
                     {{ country_names.get(c, c) }} &rarr;
@@ -72,9 +67,6 @@
                         <button type="button" id="saveBriefBtn" class="more-menu-item" role="menuitem">Save Brief</button>
                         <button type="button" id="copyMdBtn" class="more-menu-item" role="menuitem">Copy Full Brief</button>
                         <button type="button" id="copyCiteBtn" class="more-menu-item" role="menuitem">Copy Citation</button>
-                        {% if not deep_is_persisted %}
-                        <button type="button" id="deepenBtn" class="more-menu-item" role="menuitem" style="color:var(--accent-text); font-weight:600;">Load Deeper Analysis</button>
-                        {% endif %}
                     </div>
                 </details>
             </div>
@@ -112,16 +104,10 @@
         <div class="chart-stage js-meridian-chart" data-chart-spec="{{ hero_ch.spec_json }}"></div>
         <div class="chart-toolbar">
             <span class="mono muted" style="font-size:12px;">
-                Event date: {{ dossier.event_date }}
-                {% if hero_ch.safe_source_url %} &middot; <a href="{{ hero_ch.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Source Dataset &nearr;</a>{% endif %}
+                Source: <strong>{{ hero_ch.dataset_name }}</strong>
+                {% if hero_ch.safe_source_url %} &middot; <a href="{{ hero_ch.safe_source_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">Dataset &nearr;</a>{% endif %}
             </span>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <a href="/api/v1/charts/{{ hero_ch.id }}.csv" class="btn sm">Download CSV</a>
-                <button type="button" class="btn sm js-copy-embed" data-embed-path="/embed/chart/{{ hero_ch.id }}">Copy Embed</button>
-                {% if charts | length > 1 or shock_sim %}
-                <button type="button" class="btn sm js-jump-mode" data-target-mode="data">More Data &amp; Tools &rarr;</button>
-                {% endif %}
-            </div>
+            <button type="button" class="btn sm js-jump-mode" data-target-mode="data">Open Data &amp; Tools &rarr;</button>
         </div>
     </section>
     {% elif story_map_spec %}
@@ -246,7 +232,7 @@
                             <span style="margin-left:8px; font-size:14.5px;">{{ trig.event }}</span>
                         </div>
                         {% if trig.safe_url %}
-                        <a href="/watcher?prefill={{ trig.safe_url | urlencode }}&amp;label={{ trig.event[:60] | urlencode }}" class="btn sm">Track Page Updates &rarr;</a>
+                        <a href="{{ trig.safe_url }}" target="_blank" rel="noopener noreferrer" class="mono accent-text" style="font-size:12px; text-decoration:underline;">Official Source &nearr;</a>
                         {% endif %}
                     </div>
                     {% endfor %}
@@ -255,15 +241,6 @@
             {% endif %}
         </section>
         {% endif %}
-
-        <!-- Gentle Invitation to Explore Tab 2 & Tab 3 -->
-        <div class="card" style="background:var(--surface-subtle); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">
-            <span style="font-size:14.5px; color:var(--ink);">Want the raw numbers, calculators, or source receipts behind this brief?</span>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="btn sm js-jump-mode" data-target-mode="data">Open Data &amp; Impact &rarr;</button>
-                <button type="button" class="btn sm js-jump-mode" data-target-mode="sources">Open Sources &amp; Q&amp;A &rarr;</button>
-            </div>
-        </div>
     </div>
 
     <!-- ================= TAB 2: DATA & IMPACT (All Quantitative Tools & Exposure) ================= -->

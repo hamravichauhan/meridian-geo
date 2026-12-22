@@ -30,7 +30,7 @@
 {% endif %}
 
 <!-- 2. QUIET FOCUS BAR (Search Lives Cleanly in Header via Search / or Cmd+K) -->
-<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:24px;">
+<div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:24px;">
     <div class="chip-strip" role="navigation" aria-label="Focus lens" style="padding-bottom:0; align-items:center;">
         <span class="mono muted" style="font-size:11px; margin-right:2px; flex-shrink:0;">FOCUS:</span>
         {% for f_code, f_lbl in focus_presets %}
@@ -40,7 +40,6 @@
         <a href="/" class="chip js-focus-reset" style="min-height:34px; padding:4px 12px; border-style:dashed;">Clear Filter</a>
         {% endif %}
     </div>
-    <a href="/daily" class="mono accent-text" style="font-size:12px; font-weight:600; white-space:nowrap;">Today's Top 5 &rarr;</a>
 </div>
 
 <!-- 3. BROADSHEET HERO: LEAD STORY + FEATURED OFFICIAL CHART -->
@@ -174,63 +173,13 @@
     </div>
 
     {% if feed_items | length > 8 %}
-    <div style="text-align:center; margin-top:22px;">
+    <div style="text-align:center; margin-top:24px;">
         <button type="button" id="showMoreBriefsBtn" class="btn">
             Show More Stories ({{ feed_items | length - 8 }} more)
         </button>
     </div>
     {% endif %}
     {% endif %}
-</section>
-
-<!-- 5. QUIET REGIONAL & COUNTRY DIRECTORY -->
-{% if (regions_summary or top_countries) and not q %}
-<section class="card" style="margin-bottom:28px; background:var(--surface-subtle); padding:22px;" aria-label="Regional and country index">
-    <div class="split-grid">
-        {% if regions_summary %}
-        <div>
-            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
-                <h2 style="font-size:12px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">By Region</h2>
-                {% if active_region %}<a href="/" class="mono accent-text" style="font-size:11.5px;">Clear</a>{% endif %}
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                {% for reg in regions_summary %}
-                <a href="/?region={{ reg.code }}" class="chip {% if active_region == reg.code %}active{% endif %}" style="min-height:32px; padding:4px 10px;">
-                    {{ reg.label }} ({{ reg.brief_count }})
-                </a>
-                {% endfor %}
-            </div>
-        </div>
-        {% endif %}
-        {% if top_countries %}
-        <div>
-            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
-                <h2 style="font-size:12px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">By Country</h2>
-                <a href="/countries" class="mono accent-text" style="font-size:11.5px;">All countries &rarr;</a>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px;">
-                {% for c in top_countries %}
-                <a href="/country/{{ c.iso3 }}" class="chip" style="min-height:32px; padding:4px 10px;">
-                    {{ c.name }} ({{ c.brief_count }})
-                </a>
-                {% endfor %}
-            </div>
-        </div>
-        {% endif %}
-    </div>
-</section>
-{% endif %}
-
-<!-- 6. DAILY HABIT STRIP -->
-<section class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; border-left:3px solid var(--accent); padding:22px;" aria-label="Daily intelligence digest">
-    <div>
-        <div class="mono accent-text" style="font-size:11px; font-weight:700; margin-bottom:4px;">DAILY BRIEF</div>
-        <div style="font-size:16.5px; font-weight:600;">Read the 60-Second World Brief every morning &mdash; or track official policy pages automatically.</div>
-    </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <a href="/daily" class="btn sm primary">Open Daily Brief &rarr;</a>
-        <a href="/watcher" class="btn sm">Track Official URLs</a>
-    </div>
 </section>
 {% endblock %}
 

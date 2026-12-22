@@ -1327,13 +1327,9 @@ def sitemap_xml(request: Request):
     urls = [
         f"{base}/",
         f"{base}/daily",
-        f"{base}/calendar",
         f"{base}/map",
         f"{base}/compare",
-        f"{base}/desk",
         f"{base}/countries",
-        f"{base}/arcs",
-        f"{base}/watcher",
         f"{base}/methodology",
     ]
     # Programmatic SEO pages: all country hubs + top 30 bilateral comparison pairs

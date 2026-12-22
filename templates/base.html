@@ -43,7 +43,6 @@
             <a href="/daily" class="nav-link {% if active_nav == 'daily' %}active{% endif %}" {% if active_nav == 'daily' %}aria-current="page"{% endif %}>Daily</a>
             <a href="/map" class="nav-link {% if active_nav == 'map' %}active{% endif %}" {% if active_nav == 'map' %}aria-current="page"{% endif %}>Map</a>
             <a href="/compare" class="nav-link {% if active_nav == 'compare' %}active{% endif %}" {% if active_nav == 'compare' %}aria-current="page"{% endif %}>Compare</a>
-            <a href="/watcher" class="nav-link {% if active_nav == 'watcher' %}active{% endif %}" {% if active_nav == 'watcher' %}aria-current="page"{% endif %}>Track Pages</a>
         </nav>
 
         <div class="nav-actions">
@@ -59,8 +58,6 @@
                 <a href="/daily" class="chip {% if active_nav == 'daily' %}active{% endif %}">Daily</a>
                 <a href="/map" class="chip {% if active_nav == 'map' %}active{% endif %}">Map</a>
                 <a href="/compare" class="chip {% if active_nav == 'compare' %}active{% endif %}">Compare</a>
-                <a href="/countries" class="chip {% if active_nav == 'countries' %}active{% endif %}">Countries</a>
-                <a href="/watcher" class="chip {% if active_nav == 'watcher' %}active{% endif %}">Track Pages</a>
             </nav>
         </div>
     </div>
@@ -74,12 +71,8 @@
     <div class="shell" style="display:flex; flex-direction:column; gap:10px;">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
             <span class="mono">MERIDIAN — INDEPENDENT GEOPOLITICAL INTELLIGENCE</span>
-            <span class="mono" style="display:flex; gap:16px; flex-wrap:wrap;">
-                <a href="/daily" style="text-decoration:underline;">Today's Top 5</a>
-                <a href="/map" style="text-decoration:underline;">World Map</a>
-                <a href="/compare" style="text-decoration:underline;">Compare Countries</a>
-                <a href="/countries" style="text-decoration:underline;">Countries</a>
-                <a href="/watcher" style="text-decoration:underline;">Track Official Pages</a>
+            <span class="mono" style="display:flex; gap:18px; flex-wrap:wrap;">
+                <a href="/countries" style="text-decoration:underline;">All Countries</a>
                 <a href="/methodology" style="text-decoration:underline;">How We Fact-Check</a>
                 <a href="https://extrovertnerd.ravichauhanbhai26.workers.dev" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">ExtrovertNerd &nearr;</a>
             </span>
@@ -104,9 +97,9 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <a href="/daily" class="chip">Today's Top 5</a>
                 <a href="/map" class="chip">World Map</a>
-                <a href="/compare?a=IND&amp;b=USA" class="chip">Compare India vs US</a>
-                <a href="/compare?a=IND&amp;b=CHN" class="chip">Compare India vs China</a>
-                <a href="/countries" class="chip">News by Country</a>
+                <a href="/compare/india-vs-united-states" class="chip">Compare India vs US</a>
+                <a href="/compare/india-vs-china" class="chip">Compare India vs China</a>
+                <a href="/countries" class="chip">All Countries</a>
             </div>
         </div>
     </div>
