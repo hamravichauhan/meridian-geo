@@ -788,3 +788,289 @@ input, select, textarea {
     flex-shrink: 0;
   }
 }
+
+/* ==========================================================================
+   Phase 17: Live Wire, World Pulse, Inline Sparklines & Immersive Brief UX
+   ========================================================================== */
+
+/* 1. Single-Line LIVE WIRE Breaking Strip */
+.live-wire-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.live-wire-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent-text);
+  flex-shrink: 0;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+}
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: inline-block;
+  animation: meridianPulse 2.2s ease-in-out infinite;
+}
+@keyframes meridianPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.32; }
+}
+.live-wire-viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.live-wire-track {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: max-content;
+  animation: meridianTicker 42s linear infinite;
+}
+.live-wire-bar:hover .live-wire-track,
+.live-wire-bar:focus-within .live-wire-track {
+  animation-play-state: paused;
+}
+@keyframes meridianTicker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.live-wire-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.live-wire-item:hover .lw-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lw-age {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.lw-sep {
+  color: var(--line);
+  margin-left: 10px;
+}
+
+/* 2. Compact WORLD PULSE Live Macro Strip */
+.world-pulse-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 12px;
+  margin-bottom: 10px;
+  scrollbar-width: thin;
+}
+.pulse-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 156px;
+  flex: 1 0 auto;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  transition: border-color 0.15s ease;
+}
+.pulse-pill:hover {
+  border-color: var(--accent);
+}
+.pulse-pill-lbl {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.pulse-pill-val {
+  font-family: var(--mono);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.pulse-pill-sub {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* 3. Segmented Top Impact | Latest Sort Toggle */
+.sort-switch {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  background: var(--surface-subtle);
+  padding: 2px;
+  gap: 2px;
+}
+.sort-btn {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sort-btn.active {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* 4. Broadsheet Asymmetric 3-Card Developing Spotlight */
+.spotlight-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+/* 5. Refined Color-Coded Topic Hairlines (WCAG Calm Palette) */
+.pillar-stripe-trade { border-top: 3px solid #2b6cb0; }
+.pillar-stripe-energy { border-top: 3px solid var(--accent); }
+.pillar-stripe-sanctions { border-top: 3px solid #b7791f; }
+.pillar-stripe-defense { border-top: 3px solid #556b2f; }
+
+/* 6. Inline Card Stat + Mini SVG Sparkline Strip */
+.card-stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  margin-top: 10px;
+}
+.card-stat-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.card-stat-val {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.card-stat-lbl {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spark-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.spark-svg { display: block; }
+.spark-up { color: var(--kept); }
+.spark-down { color: var(--broken); }
+.spark-flat { color: var(--accent); }
+.spark-delta {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+.tag-fresh {
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* 7. Top 2px Reading Progress Hairline on Brief Detail */
+.read-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  z-index: 90;
+  background: transparent;
+  pointer-events: none;
+}
+.read-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.08s linear;
+}
+
+/* 8. Compact Affected-Region Mini-Map inside Briefs */
+.story-map-card {
+  border: 1px solid var(--line);
+  background: var(--white);
+  padding: 16px 18px;
+  margin-bottom: 22px;
+}
+.story-map-stage {
+  width: 100%;
+  height: 220px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.story-map-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 9. Plain-English Term Tooltips (Zero Jargon Friction) */
+.geo-term {
+  position: relative;
+  border-bottom: 1px dotted var(--accent);
+  cursor: help;
+}
+.geo-term:hover::after,
+.geo-term:focus::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 60;
+  width: max-content;
+  max-width: 280px;
+  padding: 8px 10px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-sans, "Inter", sans-serif);
+  font-size: 12.5px;
+  line-height: 1.4;
+  font-weight: 400;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+}
+
+@media (max-width: 960px) {
+  .spotlight-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot { animation: none; }
+  .live-wire-track { animation: none; }
+  .live-wire-viewport { overflow-x: auto; }
+  .read-progress-fill { transition: none; }
+}

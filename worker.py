@@ -89,6 +89,7 @@ class MeridianWorker:
 
         if not skip_harvest:
             stats["harvest"] = harvester.harvest_all_feeds(db_path=self.db_path)
+            stats["pruned_noise"] = harvester.prune_noise_dossiers(db_path=self.db_path)
 
         stats["cluster"] = clusterer.cluster_articles_into_dossiers(db_path=self.db_path)
 

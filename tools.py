@@ -913,3 +913,214 @@ def build_social_post_text(
     if canonical_url:
         lines.append(f"Full data brief & live charts: {canonical_url}")
     return "\n".join(lines).strip()
+
+
+# ---------------------------------------------------------------------------
+# 9. Live Wire, World Pulse Macro Bar & Inline SVG Mini Sparklines (Phase 17)
+# ---------------------------------------------------------------------------
+def format_relative_age(raw_ts: str) -> Tuple[str, bool]:
+    """Formats ISO timestamp into crisp newsroom age ('14m ago', '3h ago', 'Today') + is_new flag (<6h)."""
+    s = str(raw_ts or "").strip()
+    if not s:
+        return "Today", False
+    if len(s) == 10 and s[4:5] == "-":
+        s = f"{s}T00:00:00+00:00"
+    elif s.endswith("Z"):
+        s = f"{s[:-1]}+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        secs = max(0.0, (datetime.now(timezone.utc) - dt.astimezone(timezone.utc)).total_seconds())
+        mins = int(secs // 60)
+        if mins < 2:
+            return "Just now", True
+        if mins < 60:
+            return f"{mins}m ago", True
+        hrs = int(secs // 3600)
+        if hrs < 6:
+            return f"{hrs}h ago", True
+        if hrs < 24:
+            return f"{hrs}h ago", False
+        days = int(hrs // 24)
+        return (f"{days}d ago" if days <= 7 else s[:10]), False
+    except Exception:
+        return s[:10] or "Today", False
+
+
+def build_live_wire_items(limit: int = 6, db_path: str = "") -> List[Dict[str, Any]]:
+    """Returns the freshest active high-signal briefs for the top LIVE WIRE breaking strip."""
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    try:
+        rows = conn.execute(
+            """
+            SELECT slug, title, pillar, impact_score, event_date, updated_at, created_at
+            FROM dossiers
+            WHERE status = 'active' AND impact_score >= 30
+            ORDER BY updated_at DESC, id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        if not rows:
+            rows = conn.execute(
+                """
+                SELECT slug, title, pillar, impact_score, event_date, updated_at, created_at
+                FROM dossiers
+                WHERE status = 'active'
+                ORDER BY updated_at DESC, id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+    finally:
+        conn.close()
+
+    items: List[Dict[str, Any]] = []
+    for r in rows:
+        age_lbl, is_new = format_relative_age(str(r["updated_at"] or r["created_at"] or r["event_date"] or ""))
+        items.append({
+            "slug": str(r["slug"]),
+            "title": str(r["title"]),
+            "pillar": str(r["pillar"]),
+            "pillar_label": str(_cfg.PILLARS.get(str(r["pillar"]), {}).get("short", str(r["pillar"]).title())),
+            "impact_score": int(r["impact_score"] or 0),
+            "age_label": age_lbl,
+            "is_new": is_new,
+        })
+    return items
+
+
+def build_world_pulse_bar(db_path: str = "") -> List[Dict[str, str]]:
+    """
+    Zero-latency (<2ms) live macro bar read strictly from already-stored official facts & api_cache.
+    Returns up to 5 verified macro/chokepoint tiles so the homepage opens like a Bloomberg/FT desk.
+    """
+    db.init_db(db_path)
+    conn = db.get_db_connection(db_path)
+    try:
+        fact_rows = conn.execute(
+            """
+            SELECT metric_name, metric_value, period, dataset_name
+            FROM dossier_facts
+            ORDER BY fetched_at DESC, id DESC
+            LIMIT 250
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+
+    found: Dict[str, Dict[str, str]] = {}
+    for r in fact_rows:
+        nm = str(r["metric_name"] or "")
+        nml = nm.lower()
+        val = str(r["metric_value"] or "").strip()
+        per = str(r["period"] or "").strip()
+        if not val:
+            continue
+        if "brent" not in found and "brent" in nml:
+            found["brent"] = {
+                "label": "Brent Crude",
+                "value": val,
+                "sub": per or "World Bank",
+                "url": "/?pillar=energy",
+            }
+        elif "usdinr" not in found and ("usd/inr" in nml or "usd to inr" in nml or ("inr" in nml and "exchange" in nml)):
+            found["usdinr"] = {
+                "label": "USD / INR",
+                "value": val,
+                "sub": per or "ECB FX",
+                "url": "/compare/india-vs-united-states",
+            }
+        elif "usdeur" not in found and ("usd/eur" in nml or "eur/usd" in nml or ("eur" in nml and "exchange" in nml)):
+            found["usdeur"] = {
+                "label": "USD / EUR",
+                "value": val,
+                "sub": per or "ECB FX",
+                "url": "/compare/united-states-vs-european-union",
+            }
+        elif "hormuz" not in found and "hormuz" in nml:
+            found["hormuz"] = {
+                "label": "Strait of Hormuz",
+                "value": val.split("(")[0].strip(),
+                "sub": per or "IMF PortWatch",
+                "url": "/map",
+            }
+        elif "mandeb" not in found and ("mandeb" in nml or "suez" in nml):
+            found["mandeb"] = {
+                "label": "Red Sea / Suez",
+                "value": val.split("(")[0].strip(),
+                "sub": per or "IMF PortWatch",
+                "url": "/map",
+            }
+        elif "trade_top" not in found and ("goods trade" in nml or "exports to" in nml) and "$" in val:
+            found["trade_top"] = {
+                "label": nm[:22].rstrip(),
+                "value": val,
+                "sub": per or "WITS",
+                "url": "/compare/india-vs-united-states",
+            }
+
+    order = ("brent", "usdinr", "usdeur", "hormuz", "mandeb", "trade_top")
+    return [found[k] for k in order if k in found][:5]
+
+
+def build_inline_sparkline_svg(series_json: str) -> Optional[Dict[str, str]]:
+    """
+    Converts a verified chart's first numeric series into a crisp, zero-JS inline SVG sparkline
+    (strictly float-formatted coordinates — zero untrusted text interpolated).
+    """
+    try:
+        series = json.loads(series_json) if isinstance(series_json, str) else series_json
+    except Exception:
+        return None
+    if not isinstance(series, list) or not series:
+        return None
+
+    pts_raw = (series[0] or {}).get("points") or []
+    vals: List[float] = []
+    for pt in pts_raw:
+        if isinstance(pt, dict) and pt.get("y") is not None:
+            try:
+                vals.append(float(pt["y"]))
+            except Exception:
+                continue
+    if len(vals) < 3:
+        return None
+
+    # Downsample gracefully if a daily series has many points
+    if len(vals) > 28:
+        step = max(1, len(vals) // 28)
+        vals = vals[::step] + ([vals[-1]] if (len(vals) - 1) % step != 0 else [])
+
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) if hi > lo else 1.0
+    w, h, pad = 96.0, 26.0, 3.0
+    n = len(vals)
+    coords: List[str] = []
+    last_x, last_y = pad, h / 2.0
+    for idx, v in enumerate(vals):
+        x = pad + (idx / max(1, n - 1)) * (w - 2 * pad)
+        y = (h - pad) - ((v - lo) / span) * (h - 2 * pad)
+        coords.append(f"{x:.1f},{y:.1f}")
+        last_x, last_y = x, y
+
+    first_v, last_v = vals[0], vals[-1]
+    if abs(first_v) > 1e-9:
+        pct = ((last_v - first_v) / abs(first_v)) * 100.0
+        delta = f"{pct:+.1f}%"
+        direction = "up" if pct > 0.3 else ("down" if pct < -0.3 else "flat")
+    else:
+        delta = ""
+        direction = "flat"
+
+    svg = (
+        f'<svg class="spark-svg spark-{direction}" width="96" height="26" viewBox="0 0 96 26" '
+        f'aria-hidden="true" focusable="false">'
+        f'<polyline fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" '
+        f'stroke-linejoin="round" points="{" ".join(coords)}"/>'
+        f'<circle cx="{last_x:.1f}" cy="{last_y:.1f}" r="2.4" fill="currentColor"/>'
+        f'</svg>'
+    )
+    return {"svg": svg, "delta": delta, "direction": direction}

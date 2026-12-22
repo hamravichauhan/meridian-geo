@@ -307,8 +307,15 @@ def _load_dossiers_list(
     q: str = "",
     region: str = "",
     focus: str = "",
+    sort: str = "impact",
     limit: int = 24,
 ) -> List[Dict[str, Any]]:
+    sort_mode = "latest" if str(sort or "").strip().lower() == "latest" else "impact"
+    order_sql = (
+        "d.updated_at DESC, d.id DESC"
+        if sort_mode == "latest"
+        else "d.impact_score DESC, (_cc > 0) DESC, d.event_date DESC, d.id DESC"
+    )
     if q.strip():
         raw_rows = db.search_dossiers_fts(q.strip(), limit=limit * 2)
         if pillar in _cfg.PILLARS:
@@ -319,26 +326,26 @@ def _load_dossiers_list(
             fetch_lim = max(limit * 4, 80)
             if pillar in _cfg.PILLARS:
                 rows = conn.execute(
-                    """
+                    f"""
                     SELECT d.*,
                            (SELECT COUNT(*) FROM dossier_facts f WHERE f.dossier_id = d.id) AS _fc,
                            (SELECT COUNT(*) FROM dossier_charts c WHERE c.dossier_id = d.id) AS _cc
                     FROM dossiers d
                     WHERE d.status = 'active' AND d.pillar = ?
-                    ORDER BY d.impact_score DESC, (_cc > 0) DESC, d.event_date DESC, d.id DESC
+                    ORDER BY {order_sql}
                     LIMIT ?
                     """,
                     (pillar, fetch_lim),
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    """
+                    f"""
                     SELECT d.*,
                            (SELECT COUNT(*) FROM dossier_facts f WHERE f.dossier_id = d.id) AS _fc,
                            (SELECT COUNT(*) FROM dossier_charts c WHERE c.dossier_id = d.id) AS _cc
                     FROM dossiers d
                     WHERE d.status = 'active'
-                    ORDER BY d.impact_score DESC, (_cc > 0) DESC, d.event_date DESC, d.id DESC
+                    ORDER BY {order_sql}
                     LIMIT ?
                     """,
                     (fetch_lim,),
@@ -375,7 +382,9 @@ def _load_dossiers_list(
             fc = int(r["_fc"]) if "_fc" in r else int(conn.execute("SELECT COUNT(*) FROM dossier_facts WHERE dossier_id = ?", (did,)).fetchone()[0])
             cc = int(r["_cc"]) if "_cc" in r else int(conn.execute("SELECT COUNT(*) FROM dossier_charts WHERE dossier_id = ?", (did,)).fetchone()[0])
             imp = int(r.get("impact_score") or 0)
-            age_h = _parse_iso_age_hours(str(r.get("updated_at") or r.get("event_date") or ""))
+            ts_raw = str(r.get("updated_at") or r.get("created_at") or r.get("event_date") or "")
+            age_h = _parse_iso_age_hours(ts_raw)
+            age_lbl, is_new = tools.format_relative_age(ts_raw)
             effective_rank = imp - (age_h * 0.45) + (15.0 if cc > 0 else 0.0) + (8.0 if fc > 0 else 0.0)
             out.append({
                 "id": did,
@@ -386,8 +395,11 @@ def _load_dossiers_list(
                 "region": str(r["region"]),
                 "region_label": _human_region(str(r["region"])),
                 "regions": r_list,
+                "region_count": max(1, len(r_list)),
                 "countries": c_list,
                 "event_date": str(r["event_date"]),
+                "age_label": age_lbl,
+                "is_new": is_new,
                 "bullets": _safe_json_loads(r.get("brief_bullets_json"), []),
                 "source_count": int(r.get("source_count", 1)),
                 "impact_score": imp,
@@ -396,16 +408,55 @@ def _load_dossiers_list(
                 "synthesis_mode": str(r.get("synthesis_mode", "deterministic")),
                 "fact_count": fc,
                 "chart_count": cc,
+                "top_fact": None,
+                "sparkline": None,
                 "_rank": effective_rank,
+                "_ts": ts_raw,
             })
         if not q.strip():
-            out.sort(key=lambda x: (-x["_rank"], -x["id"]))
-            high_med = [d for d in out if d["impact_score"] >= 30 or d["chart_count"] > 0 or d["fact_count"] > 0]
-            if len(high_med) >= 4:
-                out = high_med
-        for d in out:
+            if sort_mode == "latest":
+                out.sort(key=lambda x: (x["_ts"], x["id"]), reverse=True)
+            else:
+                out.sort(key=lambda x: (-x["_rank"], -x["id"]))
+                high_med = [d for d in out if d["impact_score"] >= 30 or d["chart_count"] > 0 or d["fact_count"] > 0]
+                if len(high_med) >= 4:
+                    out = high_med
+        sliced = out[:limit]
+        for d in sliced:
             d.pop("_rank", None)
-        return out[:limit]
+            d.pop("_ts", None)
+
+        # Batch-attach 1 verified stat + 1 inline SVG sparkline per homepage card (2 fast SQL queries)
+        if sliced:
+            dids = [d["id"] for d in sliced]
+            ph = ",".join("?" for _ in dids)
+            fact_map: Dict[int, Dict[str, str]] = {}
+            for fr in conn.execute(
+                f"SELECT dossier_id, metric_name, metric_value, period FROM dossier_facts WHERE dossier_id IN ({ph}) ORDER BY id ASC",
+                dids,
+            ).fetchall():
+                fdid = int(fr["dossier_id"])
+                if fdid not in fact_map:
+                    fact_map[fdid] = {
+                        "name": str(fr["metric_name"]),
+                        "value": str(fr["metric_value"]),
+                        "period": str(fr["period"] or ""),
+                    }
+            spark_map: Dict[int, Dict[str, str]] = {}
+            for cr in conn.execute(
+                f"SELECT dossier_id, series_json FROM dossier_charts WHERE dossier_id IN ({ph}) ORDER BY id ASC",
+                dids,
+            ).fetchall():
+                cdid = int(cr["dossier_id"])
+                if cdid not in spark_map:
+                    sp = tools.build_inline_sparkline_svg(str(cr["series_json"] or ""))
+                    if sp:
+                        spark_map[cdid] = sp
+            for d in sliced:
+                d["top_fact"] = fact_map.get(d["id"])
+                d["sparkline"] = spark_map.get(d["id"])
+
+        return sliced
     finally:
         conn.close()
 
@@ -419,17 +470,20 @@ def home_page(
     pillar: str = Query(default=""),
     region: str = Query(default=""),
     focus: str = Query(default=""),
+    sort: str = Query(default="impact"),
     q: str = Query(default=""),
 ):
     active_pillar = pillar.strip().lower() if pillar.strip().lower() in _cfg.PILLARS else ""
     active_region = region.strip().upper() if region.strip().upper() in _REGION_LABELS else ""
     valid_focus = {code for code, _lbl in _FOCUS_PRESETS}
     active_focus = focus.strip().upper() if focus.strip().upper() in valid_focus else ""
+    active_sort = "latest" if sort.strip().lower() == "latest" else "impact"
 
     dossiers = _load_dossiers_list(
         pillar=active_pillar,
         region=active_region,
         focus=active_focus,
+        sort=active_sort,
         q=q,
     )
     lead_chart = None
@@ -446,6 +500,21 @@ def home_page(
             conn.close()
 
     focus_label = dict(_FOCUS_PRESETS).get(active_focus, "Global")
+    if active_focus or active_region or active_pillar or q.strip():
+        live_wire = [
+            {
+                "slug": d["slug"],
+                "title": d["title"],
+                "pillar": d["pillar"],
+                "pillar_label": d["pillar_label"],
+                "impact_score": d["impact_score"],
+                "age_label": d["age_label"],
+                "is_new": d["is_new"],
+            }
+            for d in dossiers[:6]
+        ]
+    else:
+        live_wire = tools.build_live_wire_items(limit=6)
     return templates.TemplateResponse(
         request,
         "index.html",
@@ -454,10 +523,13 @@ def home_page(
             "active_pillar": active_pillar,
             "active_region": active_region,
             "active_focus": active_focus,
+            "active_sort": active_sort,
             "focus_label": focus_label,
             "focus_presets": _FOCUS_PRESETS,
             "q": q.strip(),
             "pillars": _cfg.PILLARS,
+            "live_wire": live_wire,
+            "world_pulse": tools.build_world_pulse_bar(),
             "regions_summary": hubs.get_region_summary(),
             "top_countries": hubs.get_country_index()[:8],
             "dossiers": dossiers,
@@ -641,6 +713,39 @@ def brief_detail_page(request: Request, slug: str, background_tasks: BackgroundT
         dossier_ctx, deep_ctx, story_numbers, canonical_url=canonical_url
     )
 
+    # Reading time estimate + clean plain-English audio script for 1-click Web Speech reader
+    nar = deep_ctx.get("narrative") or {}
+    listen_parts = [
+        dossier_ctx["title"],
+        str(deep_ctx.get("bottom_line") or ""),
+        " ".join(dossier_ctx["brief_bullets"]),
+        str(nar.get("trigger") or ""),
+        str(nar.get("mechanics") or ""),
+        str(nar.get("historical_context") or ""),
+    ]
+    listen_text = ". ".join(p.strip().rstrip(".") for p in listen_parts if p and p.strip())
+    word_count = len(listen_text.split())
+    read_minutes = max(1, round(word_count / 210.0))
+
+    # Compact Affected-Region Mini-Map spec (uses bundled India-POV Natural Earth GeoJSON)
+    cp_lookup = {str(cp["key"]): cp for cp in tools.STRATEGIC_CHOKEPOINTS}
+    story_chokepoints = []
+    for cp_key in visuals.detect_chokepoints(dossier_ctx["title"], summary_blob):
+        cp_meta = cp_lookup.get(cp_key)
+        if cp_meta:
+            story_chokepoints.append({
+                "key": cp_key,
+                "name": str(cp_meta["name"]),
+                "lat": float(cp_meta["lat"]),
+                "lon": float(cp_meta["lon"]),
+            })
+    story_map_spec = None
+    if valid_countries or story_chokepoints:
+        story_map_spec = {
+            "countries": [{"iso3": c, "name": country_names_map[c]} for c in valid_countries],
+            "chokepoints": story_chokepoints,
+        }
+
     json_ld_obj = {
         "@context": "https://schema.org",
         "@type": "NewsArticle",
@@ -669,6 +774,10 @@ def brief_detail_page(request: Request, slug: str, background_tasks: BackgroundT
             "canonical_url": canonical_url,
             "og_image_url": og_image_url,
             "social_post_text": social_post_text,
+            "read_minutes": read_minutes,
+            "listen_text": listen_text[:4500],
+            "story_map_spec": story_map_spec,
+            "story_map_json": json.dumps(story_map_spec) if story_map_spec else "",
             "connected_stories": connected_stories,
             "next_story": next_story,
             "compare_promo": compare_promo,

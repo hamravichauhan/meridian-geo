@@ -5,6 +5,46 @@
 {% endblock %}
 
 {% block content %}
+<!-- LIVE WIRE Breaking Strip (Pauses on Hover, Respects Reduced Motion) -->
+{% if live_wire %}
+<div class="live-wire-bar" role="region" aria-label="Latest breaking news wire">
+    <span class="live-wire-label"><span class="live-dot" aria-hidden="true"></span>LIVE WIRE</span>
+    <div class="live-wire-viewport">
+        <div class="live-wire-track">
+            {% for item in live_wire %}
+            <a href="/brief/{{ item.slug }}" class="live-wire-item">
+                <span class="lw-age">{{ item.age_label }}</span>
+                <span class="lw-title">{{ item.title }}</span>
+                <span class="mono accent-text" style="font-size:11px; font-weight:700;">{{ item.impact_score }}</span>
+                <span class="lw-sep" aria-hidden="true">|</span>
+            </a>
+            {% endfor %}
+            {% for item in live_wire %}
+            <a href="/brief/{{ item.slug }}" class="live-wire-item" aria-hidden="true" tabindex="-1">
+                <span class="lw-age">{{ item.age_label }}</span>
+                <span class="lw-title">{{ item.title }}</span>
+                <span class="mono accent-text" style="font-size:11px; font-weight:700;">{{ item.impact_score }}</span>
+                <span class="lw-sep" aria-hidden="true">|</span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- WORLD PULSE Live Official Macro Strip -->
+{% if world_pulse and not q %}
+<div class="world-pulse-bar" role="region" aria-label="World pulse live macro indicators">
+    {% for wp in world_pulse %}
+    <a href="{{ wp.url }}" class="pulse-pill">
+        <span class="pulse-pill-lbl">{{ wp.label }}</span>
+        <span class="pulse-pill-val">{{ wp.value }}</span>
+        <span class="pulse-pill-sub">{{ wp.sub }}</span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+
 <!-- Focus Lens Control (1 of 2 Clean Homepage Controls) -->
 <div class="focus-bar" role="navigation" aria-label="Focus lens" style="margin-bottom:0;">
     <span class="mono muted" style="font-size:11.5px; font-weight:600; flex-shrink:0;">FOCUS:</span>
@@ -99,26 +139,81 @@
     </section>
 {% endif %}
 
-<!-- 2. TOPIC TABS (2 of 2 Clean Homepage Controls) + BRIEF FEED -->
+<!-- 2. TOPIC TABS + TOP IMPACT / LATEST TOGGLE -->
 <section aria-label="Browse news by topic" style="margin-bottom:36px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; padding-bottom:10px; border-bottom:1px solid var(--line);">
-        <h2 style="font-size:var(--text-lg); margin:0;">Browse by Topic</h2>
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <h2 style="font-size:var(--text-lg); margin:0;">Browse by Topic</h2>
+            <div class="sort-switch" role="navigation" aria-label="Sort news">
+                <a href="/?sort=impact{% if active_pillar %}&amp;pillar={{ active_pillar }}{% endif %}{% if active_focus %}&amp;focus={{ active_focus }}{% endif %}{% if active_region %}&amp;region={{ active_region }}{% endif %}" class="sort-btn {% if active_sort != 'latest' %}active{% endif %}">Top Impact</a>
+                <a href="/?sort=latest{% if active_pillar %}&amp;pillar={{ active_pillar }}{% endif %}{% if active_focus %}&amp;focus={{ active_focus }}{% endif %}{% if active_region %}&amp;region={{ active_region }}{% endif %}" class="sort-btn {% if active_sort == 'latest' %}active{% endif %}">Latest</a>
+            </div>
+        </div>
         <div class="chip-strip" role="navigation" aria-label="Filter by geopolitical pillar" style="padding-bottom:0;">
-            <a href="/{% if active_focus %}?focus={{ active_focus }}{% elif active_region %}?region={{ active_region }}{% endif %}" class="chip {% if not active_pillar %}active{% endif %}" style="min-height:34px; padding:4px 11px;">All</a>
+            <a href="/{% if active_sort == 'latest' %}?sort=latest{% if active_focus %}&amp;focus={{ active_focus }}{% elif active_region %}&amp;region={{ active_region }}{% endif %}{% elif active_focus %}?focus={{ active_focus }}{% elif active_region %}?region={{ active_region }}{% endif %}" class="chip {% if not active_pillar %}active{% endif %}" style="min-height:34px; padding:4px 11px;">All</a>
             {% for key, meta in pillars.items() %}
-            <a href="/?pillar={{ key }}{% if active_focus %}&amp;focus={{ active_focus }}{% elif active_region %}&amp;region={{ active_region }}{% endif %}" class="chip {% if active_pillar == key %}active{% endif %}" style="min-height:34px; padding:4px 11px;">{{ meta.short }}</a>
+            <a href="/?pillar={{ key }}{% if active_sort == 'latest' %}&amp;sort=latest{% endif %}{% if active_focus %}&amp;focus={{ active_focus }}{% elif active_region %}&amp;region={{ active_region }}{% endif %}" class="chip {% if active_pillar == key %}active{% endif %}" style="min-height:34px; padding:4px 11px;">{{ meta.short }}</a>
             {% endfor %}
         </div>
     </div>
 
     {% if dossiers | length > 1 %}
-    <div class="brief-grid">
-        {% for d in dossiers[1:] %}
-        <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+    {% set spotlight_items = dossiers[1:4] %}
+    {% set grid_items = dossiers[4:] %}
+    <div class="spotlight-grid">
+        {% for d in spotlight_items %}
+        <article class="card pillar-stripe-{{ d.pillar }}" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
             <div>
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
-                    <span class="mono muted" style="font-size:11px;">{{ d.pillar_label | upper }} · {{ d.event_date }}</span>
+                    <span class="mono muted" style="font-size:11px;">{{ d.pillar_label | upper }} · {{ d.age_label }}</span>
                     <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                        {% if d.is_new %}<span class="tag tag-fresh">NEW</span>{% endif %}
+                        {% if d.impact_score %}<span class="tag {% if d.impact_tier == 'HIGH' %}verified{% endif %}">{{ d.impact_score }}/100</span>{% endif %}
+                    </div>
+                </div>
+                <h3 style="font-size:16.5px; line-height:1.32; margin-bottom:8px;">
+                    <a href="/brief/{{ d.slug }}" class="card-headline-link">{{ d.title }}</a>
+                </h3>
+                {% if d.bullets %}
+                <p class="muted" style="font-size:14px; line-height:1.5; margin:0;">{{ d.bullets[0][:155] }}{% if d.bullets[0] | length > 155 %}&hellip;{% endif %}</p>
+                {% endif %}
+                {% if d.top_fact or d.sparkline %}
+                <div class="card-stat-row">
+                    <div class="card-stat-meta">
+                        {% if d.top_fact %}
+                        <span class="card-stat-val">{{ d.top_fact.value }}</span>
+                        <span class="card-stat-lbl">{{ d.top_fact.name }}</span>
+                        {% else %}
+                        <span class="card-stat-val">{{ d.chart_count }} Chart{% if d.chart_count != 1 %}s{% endif %}</span>
+                        <span class="card-stat-lbl">Verified official trend</span>
+                        {% endif %}
+                    </div>
+                    {% if d.sparkline %}
+                    <div class="spark-wrap">
+                        {{ d.sparkline.svg | safe }}
+                        {% if d.sparkline.delta %}<span class="spark-delta spark-{{ d.sparkline.direction }}">{{ d.sparkline.delta }}</span>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; padding-top:8px; border-top:1px solid var(--line);">
+                <span class="mono muted" style="font-size:11px;">{{ d.source_count }} source{% if d.source_count != 1 %}s{% endif %} · {{ d.region_count }} region{% if d.region_count != 1 %}s{% endif %}</span>
+                <a href="/brief/{{ d.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read &rarr;</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    {% if grid_items %}
+    <div class="brief-grid">
+        {% for d in grid_items %}
+        <article class="card pillar-stripe-{{ d.pillar }}" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                    <span class="mono muted" style="font-size:11px;">{{ d.pillar_label | upper }} · {{ d.age_label }}</span>
+                    <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                        {% if d.is_new %}<span class="tag tag-fresh">NEW</span>{% endif %}
                         {% if d.impact_score %}<span class="tag {% if d.impact_tier == 'HIGH' %}verified{% endif %}">IMPACT {{ d.impact_score }}</span>{% endif %}
                         {% for c in d.countries[:2] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
                     </div>
@@ -129,14 +224,34 @@
                 {% if d.bullets %}
                 <p class="muted" style="font-size:14.5px; line-height:1.55; margin:0;">{{ d.bullets[0] }}</p>
                 {% endif %}
+                {% if d.top_fact or d.sparkline %}
+                <div class="card-stat-row">
+                    <div class="card-stat-meta">
+                        {% if d.top_fact %}
+                        <span class="card-stat-val">{{ d.top_fact.value }}</span>
+                        <span class="card-stat-lbl">{{ d.top_fact.name }}</span>
+                        {% else %}
+                        <span class="card-stat-val">{{ d.chart_count }} Official Chart{% if d.chart_count != 1 %}s{% endif %}</span>
+                        <span class="card-stat-lbl">Interactive trend inside</span>
+                        {% endif %}
+                    </div>
+                    {% if d.sparkline %}
+                    <div class="spark-wrap">
+                        {{ d.sparkline.svg | safe }}
+                        {% if d.sparkline.delta %}<span class="spark-delta spark-{{ d.sparkline.direction }}">{{ d.sparkline.delta }}</span>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:10px; border-top:1px solid var(--line);">
-                <span class="mono muted" style="font-size:11.5px;">{{ d.region_label }} · {{ d.source_count }} source{% if d.source_count != 1 %}s{% endif %}{% if d.chart_count %} · {{ d.chart_count }} chart{% if d.chart_count != 1 %}s{% endif %}{% endif %}</span>
+                <span class="mono muted" style="font-size:11.5px;">{{ d.region_label }} · {{ d.source_count }} source{% if d.source_count != 1 %}s{% endif %}{% if d.region_count > 1 %} · {{ d.region_count }} regions{% endif %}</span>
                 <a href="/brief/{{ d.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read Brief &rarr;</a>
             </div>
         </article>
         {% endfor %}
     </div>
+    {% endif %}
     {% endif %}
 </section>
 

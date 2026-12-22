@@ -19,7 +19,10 @@
                 The 5 biggest world stories right now &mdash; verified against primary news and official data.
             </p>
         </div>
-        <button type="button" id="copyDigestBtn" class="btn primary">Copy Today's Brief</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="listenDailyBtn" class="btn">Listen (60s)</button>
+            <button type="button" id="copyDigestBtn" class="btn primary">Copy Today's Brief</button>
+        </div>
     </div>
 </section>
 
@@ -89,10 +92,37 @@
         btn.addEventListener('click', async function () {
             try {
                 await navigator.clipboard.writeText(raw.value || '');
-                btn.textContent = 'Copied Digest';
-                setTimeout(function () { btn.textContent = 'Copy Daily Digest'; }, 1800);
+                btn.textContent = 'Copied Brief';
+                setTimeout(function () { btn.textContent = "Copy Today's Brief"; }, 1800);
             } catch (e) {}
         });
+    }
+    var listenBtn = document.getElementById('listenDailyBtn');
+    if (listenBtn && raw) {
+        if (!('speechSynthesis' in window)) {
+            listenBtn.style.display = 'none';
+        } else {
+            var speaking = false;
+            function resetL() {
+                speaking = false;
+                listenBtn.textContent = 'Listen (60s)';
+                listenBtn.classList.remove('active');
+            }
+            listenBtn.addEventListener('click', function () {
+                if (speaking) { window.speechSynthesis.cancel(); resetL(); return; }
+                window.speechSynthesis.cancel();
+                var clean = (raw.value || '').replace(/[#*_`\[\]]/g, ' ').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+                var u = new SpeechSynthesisUtterance(clean);
+                u.rate = 1.02;
+                u.onend = resetL;
+                u.onerror = resetL;
+                speaking = true;
+                listenBtn.textContent = 'Stop Listening';
+                listenBtn.classList.add('active');
+                window.speechSynthesis.speak(u);
+            });
+            window.addEventListener('beforeunload', function () { window.speechSynthesis.cancel(); });
+        }
     }
 })();
 </script>

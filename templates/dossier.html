@@ -17,6 +17,9 @@
 {% endblock %}
 
 {% block content %}
+<!-- Top 2px Reading Progress Hairline -->
+<div class="read-progress-track" aria-hidden="true"><div id="readProgressFill" class="read-progress-fill"></div></div>
+
 <!-- Contextual Breadcrumbs -->
 <nav class="breadcrumbs" aria-label="Breadcrumb">
     <a href="/">World</a>
@@ -43,6 +46,8 @@
 
         <div class="mono muted" style="font-size:12px; margin-bottom:12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
             {% if dossier.impact_score %}<strong style="color:var(--ink);">Impact {{ dossier.impact_score }}/100 ({{ dossier.impact_tier | title }})</strong><span>·</span>{% endif %}
+            <span>{{ read_minutes }} min read</span>
+            <span>·</span>
             <span>{{ dossier.source_count }} source{% if dossier.source_count != 1 %}s{% endif %}</span>
             {% if dossier.regions %}<span>· {{ dossier.regions | length }} region{% if dossier.regions | length != 1 %}s{% endif %}</span>{% endif %}
             {% if dossier.tier1_count %}<span>· {{ dossier.tier1_count }} official release{% if dossier.tier1_count != 1 %}s{% endif %}</span>{% endif %}
@@ -64,6 +69,7 @@
                 {% endfor %}
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <button type="button" id="listenBriefBtn" class="btn sm">Listen ({{ read_minutes }} min)</button>
                 {% if not deep_is_persisted %}
                 <button type="button" id="deepenBtn" class="btn sm primary">Load Deeper Analysis</button>
                 {% endif %}
@@ -163,6 +169,27 @@
             </ul>
         </div>
     </section>
+
+    {% if story_map_spec %}
+    <section class="story-map-card" aria-label="Countries and shipping routes involved in this story">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+                <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.05em;">WHERE THIS STORY HITS</div>
+                <div style="font-size:15.5px; font-weight:600; margin-top:2px;">
+                    {% for c in story_map_spec.countries %}{{ c.name }}{% if not loop.last %}, {% endif %}{% endfor %}
+                    {% if story_map_spec.chokepoints %}{% if story_map_spec.countries %} · {% endif %}{% for cp in story_map_spec.chokepoints %}{{ cp.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+                </div>
+            </div>
+            <a href="/map" class="mono accent-text" style="font-size:12px; text-decoration:underline;">Open Full World Map &rarr;</a>
+        </div>
+        <div class="story-map-stage">
+            <svg id="storyLocatorMap" viewBox="0 0 1000 470" role="img" aria-label="Map highlighting countries involved in this brief">
+                <g id="storyMapLand"></g>
+                <g id="storyMapPins"></g>
+            </svg>
+        </div>
+    </section>
+    {% endif %}
 
     <!-- LAYER 2: STORY-ADAPTIVE VISUAL DATA & INTERACTIVE WHAT-IF SIMULATOR -->
     {% if charts %}
@@ -609,6 +636,168 @@
     var briefTitle = {{ dossier.title | tojson }};
     var eventDate = {{ dossier.event_date | tojson }};
     var socialPostText = {{ social_post_text | tojson }};
+    var listenText = {{ listen_text | tojson }};
+    var storyMapSpec = {{ story_map_json | safe if story_map_json else 'null' }};
+    var readMinutes = {{ read_minutes | tojson }};
+
+    // 0A. Reading Progress Hairline
+    var progFill = document.getElementById('readProgressFill');
+    if (progFill) {
+        function syncProgress() {
+            var doc = document.documentElement;
+            var maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+            var pct = Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100));
+            progFill.style.width = pct.toFixed(1) + '%';
+        }
+        window.addEventListener('scroll', syncProgress, { passive: true });
+        syncProgress();
+    }
+
+    // 0B. 1-Click Listen to Brief (Free Browser Web Speech API)
+    var listenBtn = document.getElementById('listenBriefBtn');
+    if (listenBtn) {
+        if (!('speechSynthesis' in window) || !listenText) {
+            listenBtn.style.display = 'none';
+        } else {
+            var isSpeaking = false;
+            function resetListen() {
+                isSpeaking = false;
+                listenBtn.textContent = 'Listen (' + readMinutes + ' min)';
+                listenBtn.classList.remove('active');
+            }
+            listenBtn.addEventListener('click', function () {
+                if (isSpeaking) {
+                    window.speechSynthesis.cancel();
+                    resetListen();
+                    return;
+                }
+                window.speechSynthesis.cancel();
+                var utt = new SpeechSynthesisUtterance(listenText);
+                utt.rate = 1.02;
+                utt.onend = resetListen;
+                utt.onerror = resetListen;
+                isSpeaking = true;
+                listenBtn.textContent = 'Stop Listening';
+                listenBtn.classList.add('active');
+                window.speechSynthesis.speak(utt);
+            });
+            window.addEventListener('beforeunload', function () { window.speechSynthesis.cancel(); });
+        }
+    }
+
+    // 0C. Affected-Region Mini-Map (Reuses Bundled India-POV Natural Earth GeoJSON)
+    if (storyMapSpec && document.getElementById('storyLocatorMap')) {
+        var NS = 'http://www.w3.org/2000/svg';
+        var EU_SET = ['AUT','BEL','BGR','HRV','CYP','CZE','DNK','EST','FIN','FRA','DEU','GRC','HUN','IRL','ITA','LVA','LTU','LUX','MLT','NLD','POL','PRT','ROU','SVK','SVN','ESP','SWE'];
+        var activeIsos = {};
+        (storyMapSpec.countries || []).forEach(function (c) {
+            activeIsos[c.iso3] = c;
+            if (c.iso3 === 'EUR') {
+                EU_SET.forEach(function (m) { if (!activeIsos[m]) activeIsos[m] = c; });
+            }
+        });
+        function mProj(lon, lat) {
+            var x = ((lon + 180) / 360) * 1000;
+            var cl = Math.max(-56, Math.min(82, lat));
+            var y = ((82 - cl) / 138) * 470;
+            return [x.toFixed(1), y.toFixed(1)];
+        }
+        function mGeomPath(type, coords) {
+            var parts = [];
+            function ring(r) {
+                var d = '';
+                for (var i = 0; i < r.length; i++) {
+                    var p = mProj(r[i][0], r[i][1]);
+                    d += (i === 0 ? 'M' : 'L') + p[0] + ',' + p[1];
+                }
+                return d + 'Z';
+            }
+            if (type === 'Polygon') coords.forEach(function (r) { parts.push(ring(r)); });
+            else if (type === 'MultiPolygon') coords.forEach(function (pl) { pl.forEach(function (r) { parts.push(ring(r)); }); });
+            return parts.join(' ');
+        }
+        fetch('/static/world_110m.json').then(function (r) { return r.json(); }).then(function (geo) {
+            var land = document.getElementById('storyMapLand');
+            var pins = document.getElementById('storyMapPins');
+            if (!land || !pins) return;
+            (geo.features || []).forEach(function (f) {
+                var iso = (f.properties && f.properties.iso) || '';
+                var hit = activeIsos[iso];
+                var path = document.createElementNS(NS, 'path');
+                path.setAttribute('d', mGeomPath(f.geometry.type, f.geometry.coordinates));
+                path.setAttribute('fill', hit ? 'var(--accent)' : 'var(--white)');
+                path.setAttribute('fill-opacity', hit ? '0.82' : '1');
+                path.setAttribute('stroke', 'var(--line)');
+                path.setAttribute('stroke-width', hit ? '1.1' : '0.6');
+                if (hit) {
+                    path.style.cursor = 'pointer';
+                    var tt = document.createElementNS(NS, 'title');
+                    tt.textContent = hit.name + ' — click to open country page';
+                    path.appendChild(tt);
+                    path.addEventListener('click', function () { window.location.href = '/country/' + encodeURIComponent(hit.iso3); });
+                }
+                land.appendChild(path);
+            });
+            (storyMapSpec.chokepoints || []).forEach(function (cp) {
+                var p = mProj(cp.lon, cp.lat);
+                var c = document.createElementNS(NS, 'circle');
+                c.setAttribute('cx', p[0]);
+                c.setAttribute('cy', p[1]);
+                c.setAttribute('r', '7');
+                c.setAttribute('fill', 'var(--ink)');
+                c.setAttribute('stroke', 'var(--paper)');
+                c.setAttribute('stroke-width', '2');
+                var tt = document.createElementNS(NS, 'title');
+                tt.textContent = cp.name + ' (Key Shipping Route)';
+                c.appendChild(tt);
+                pins.appendChild(c);
+            });
+        }).catch(function () {});
+    }
+
+    // 0D. Plain-English Term Tooltips inside Deep Brief & Impact sections
+    (function () {
+        var GLOSSARY = {
+            'chokepoint': 'A narrow sea lane (like Hormuz or Suez) where global oil or cargo ships must pass.',
+            'basis points': 'One hundredth of 1% (100 basis points = 1.00% interest rate change).',
+            'trade balance': 'Exports minus imports: positive means a trade surplus, negative means a deficit.',
+            'sovereign debt': 'Money borrowed by a national government through bonds or foreign loans.',
+            'tariff': 'A tax a government places on imported goods, usually raising prices for buyers.',
+            'sanctions': 'Government bans on trade, banking, or travel used to pressure another country.',
+            'policy rate': 'The main interest rate set by a central bank to control inflation and borrowing costs.',
+            'lng': 'Liquefied Natural Gas — super-cooled natural gas shipped across oceans on tankers.',
+            'fx reserves': 'Foreign currencies (like US dollars) held by a central bank to steady its currency.'
+        };
+        var used = {};
+        var containers = document.querySelectorAll('#deep-dive p, #transmission p, #transmission li');
+        var keys = Object.keys(GLOSSARY);
+        containers.forEach(function (el) {
+            if (el.children.length > 0) return;
+            var txt = el.textContent || '';
+            for (var i = 0; i < keys.length; i++) {
+                var k = keys[i];
+                if (used[k]) continue;
+                var re = new RegExp('\\b(' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?)\\b', 'i');
+                var m = re.exec(txt);
+                if (m) {
+                    used[k] = true;
+                    var before = txt.slice(0, m.index);
+                    var word = m[0];
+                    var after = txt.slice(m.index + word.length);
+                    el.textContent = '';
+                    el.appendChild(document.createTextNode(before));
+                    var sp = document.createElement('span');
+                    sp.className = 'geo-term';
+                    sp.setAttribute('tabindex', '0');
+                    sp.setAttribute('data-tip', GLOSSARY[k]);
+                    sp.textContent = word;
+                    el.appendChild(sp);
+                    el.appendChild(document.createTextNode(after));
+                    break;
+                }
+            }
+        });
+    })();
 
     function esc(s) {
         return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');

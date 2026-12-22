@@ -48,6 +48,8 @@ _NOISE_TITLE_RE = re.compile(
     r"variable\s+rate\s+repo|vrr\s+auction|underwriting\s+auction|family\s+land\s+scheme|treasury\s+bills\s+auction|"
     r"call\s+for\s+papers|minutes\s+of\s+the\s+meeting|appoints\s+new\s+director|"
     r"supervisory\s+board\s+chair|commemorative\s+coin|"
+    r"yojana|scoot(?:y|ies)|first\s+instalment|chief\s+minister|ration\s+card|panchayat|municipal\s+corp|"
+    r"mla\s+|mlas\s+|free\s+bus\s+scheme|pension\s+scheme|bollywood|ipl\s+20\d\d|cricket|"
     r"horoscope|celebrity|box\s+office|cricket\s+score|football\s+match|weather\s+forecast|obituary"
     r")\b",
     re.IGNORECASE,
@@ -59,6 +61,28 @@ _STOPWORDS = frozenset({
     "it", "its", "that", "this", "over", "after", "into", "amid", "says", "say",
     "will", "new", "more", "than", "about", "under", "between",
 })
+
+
+def is_noise_title(title: str) -> bool:
+    return bool(_NOISE_TITLE_RE.search(str(title or "")))
+
+
+def prune_noise_dossiers(db_path: str = "") -> int:
+    """Archives any active dossier whose headline matches the updated domestic/admin noise filter."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    archived = 0
+    try:
+        rows = conn.execute("SELECT id, title FROM dossiers WHERE status = 'active'").fetchall()
+        bad_ids = [int(r["id"]) for r in rows if is_noise_title(str(r["title"] or ""))]
+        if bad_ids:
+            placeholders = ",".join("?" for _ in bad_ids)
+            conn.execute(f"UPDATE dossiers SET status = 'archived' WHERE id IN ({placeholders})", bad_ids)
+            conn.commit()
+            archived = len(bad_ids)
+    finally:
+        conn.close()
+    return archived
 
 
 def canonicalize_url(raw_url: str) -> str:
