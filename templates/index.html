@@ -25,8 +25,8 @@
 
 <!-- Quiet Authoritative Trust Masthead -->
 <div class="trust-masthead">
-    <span>Updated every 15 min · 28 official &amp; international feeds · Data verified against World Bank, IMF, BIS, WITS &amp; PortWatch</span>
-    <a href="/daily" class="accent-text" style="font-weight:600;">60-Sec Daily Brief &rarr;</a>
+    <span>Updated every 15 min from 46 global &amp; official sources &middot; Numbers backed by World Bank, IMF, BIS &amp; WITS</span>
+    <a href="/daily" class="accent-text" style="font-weight:600;">Today's Top 5 &rarr;</a>
 </div>
 
 <!-- 1. BROADSHEET LEAD STORY + LIVE STORY DATA -->
@@ -37,7 +37,7 @@
             <h1 style="font-size:var(--text-xl); margin:0; letter-spacing:-0.02em;">
                 {% if active_focus %}Top {{ focus_label }} Impact Brief{% elif active_region %}Top Brief — {{ active_region.replace('_', ' ').title() }}{% elif q %}Search Results for "{{ q }}"{% else %}Moving the World Today{% endif %}
             </h1>
-            <span class="mono muted" style="font-size:11.5px;">Ranked by Global Impact &amp; Official Corroboration</span>
+            <span class="mono muted" style="font-size:11.5px;">Ranked by world impact and verified sources</span>
         </div>
 
         <div class="hero-grid" style="margin-bottom:0;">
@@ -77,15 +77,15 @@
                     <a href="/brief/{{ lead.slug }}#charts" class="mono accent-text" style="font-size:12px; font-weight:600;">All charts &rarr;</a>
                 </div>
                 {% else %}
-                <span class="mono muted" style="font-size:11px; font-weight:600;">BILATERAL WORKBENCH</span>
-                <h3 style="font-size:17px; margin:8px 0;">Compare Nations &amp; Track Chokepoints</h3>
+                <span class="mono muted" style="font-size:11px; font-weight:600;">COMPARE COUNTRIES</span>
+                <h3 style="font-size:17px; margin:8px 0;">Compare Trade, Rates &amp; Shipping Routes</h3>
                 <p class="muted" style="font-size:14px; margin:0 0 16px;">
-                    Inspect 5-year bilateral merchandise trade, central bank policy rates, energy dependency, and active maritime flashpoints.
+                    Compare 5-year trade between countries, central bank interest rates, energy imports, and live world hotspots.
                 </p>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                     <a href="/compare?a=IND&amp;b=USA" class="btn sm primary">India vs US</a>
-                    <a href="/map" class="btn sm">Global Map</a>
-                    <a href="/countries" class="btn sm">Country Hubs</a>
+                    <a href="/map" class="btn sm">World Map</a>
+                    <a href="/countries" class="btn sm">By Country</a>
                 </div>
                 {% endif %}
             </aside>
@@ -99,10 +99,10 @@
     </section>
 {% endif %}
 
-<!-- 2. PILLAR TABS (2 of 2 Clean Homepage Controls) + BRIEF FEED -->
-<section aria-label="Explore briefs by pillar" style="margin-bottom:36px;">
+<!-- 2. TOPIC TABS (2 of 2 Clean Homepage Controls) + BRIEF FEED -->
+<section aria-label="Browse news by topic" style="margin-bottom:36px;">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; padding-bottom:10px; border-bottom:1px solid var(--line);">
-        <h2 style="font-size:var(--text-lg); margin:0;">Explore by Pillar</h2>
+        <h2 style="font-size:var(--text-lg); margin:0;">Browse by Topic</h2>
         <div class="chip-strip" role="navigation" aria-label="Filter by geopolitical pillar" style="padding-bottom:0;">
             <a href="/{% if active_focus %}?focus={{ active_focus }}{% elif active_region %}?region={{ active_region }}{% endif %}" class="chip {% if not active_pillar %}active{% endif %}" style="min-height:34px; padding:4px 11px;">All</a>
             {% for key, meta in pillars.items() %}
@@ -147,7 +147,7 @@
         {% if regions_summary %}
         <div>
             <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
-                <h2 style="font-size:12px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">Impact by Region</h2>
+                <h2 style="font-size:12px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">By Region</h2>
                 {% if active_region %}<a href="/" class="mono accent-text" style="font-size:11.5px;">Clear</a>{% endif %}
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:6px;">
@@ -162,7 +162,7 @@
         {% if top_countries %}
         <div>
             <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
-                <h2 style="font-size:12px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">Jump to a Country</h2>
+                <h2 style="font-size:12px; margin:0; text-transform:uppercase; letter-spacing:0.05em;" class="mono muted">By Country</h2>
                 <a href="/countries" class="mono accent-text" style="font-size:11.5px;">All countries &rarr;</a>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:6px;">

@@ -265,13 +265,13 @@ class TestPhase11DeepAnalysisAndPortWatch(unittest.TestCase):
             "THE BOTTOM LINE",
             "What-If Crude Oil Shock Calculator",
             "Deep Intelligence Brief",
-            "Key Actors &amp; Leverage Matrix",
+            "Who Is Involved &amp; What They Hold",
             "How This Hits the Real World",
-            "What Happens Next — Scenario Tree",
-            "How Capitals Frame This",
+            "What Happens Next &mdash; 3 Possible Paths",
+            "How Different Regions Report This",
             "WHAT WE DON'T KNOW YET",
             "Living Brief Log",
-            "Copy Markdown",
+            "Copy Full Brief",
             "Copy Citation",
         ):
             self.assertIn(expected, html, f"Missing expected section: {expected}")

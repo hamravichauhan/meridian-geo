@@ -5,24 +5,24 @@
 <nav class="breadcrumbs" aria-label="Breadcrumb">
     <a href="/">World</a>
     <span aria-hidden="true">&rsaquo;</span>
-    <span>Global Risk &amp; Chokepoint Map</span>
+    <span>World Map</span>
 </nav>
 
 <section style="margin-bottom:20px;">
     <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px;">
         <div>
             <div class="mono accent-text" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em; margin-bottom:6px;">
-                GLOBAL GEOPOLITICAL CARTOGRAPHY
+                LIVE WORLD MAP
             </div>
-            <h1 style="font-size:var(--text-2xl); margin:0 0 6px;">Global Flashpoints &amp; Maritime Chokepoints</h1>
+            <h1 style="font-size:var(--text-2xl); margin:0 0 6px;">World Hotspots &amp; Key Shipping Routes</h1>
             <p class="muted" style="max-width:700px; margin:0;">
-                Countries shaded by live peak Impact Score across Natural Earth borders. Click any shaded nation or chokepoint to open its intelligence hub.
+                Darker countries have bigger breaking news right now. Click any country or key shipping route to see what is happening.
             </p>
         </div>
         <div class="mono muted" style="font-size:12px; display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-            <span><strong style="color:var(--ink);">{{ map_data.active_countries }}</strong> active nations</span>
+            <span><strong style="color:var(--ink);">{{ map_data.active_countries }}</strong> active countries</span>
             <span>·</span>
-            <span><strong style="color:var(--accent-text);">{{ map_data.elevated_chokepoints }}/7</strong> chokepoints alerted</span>
+            <span><strong style="color:var(--accent-text);">{{ map_data.elevated_chokepoints }}/7</strong> shipping routes on alert</span>
         </div>
     </div>
 </section>
@@ -41,7 +41,7 @@
                 <span style="width:10px; height:10px; background:var(--line-strong); display:inline-block;"></span> Active Monitor
             </span>
             <span style="display:inline-flex; align-items:center; gap:5px;">
-                <span style="width:8px; height:8px; background:var(--accent); transform:rotate(45deg); display:inline-block;"></span> Maritime Chokepoint
+                <span style="width:8px; height:8px; background:var(--accent); transform:rotate(45deg); display:inline-block;"></span> Key Shipping Route
             </span>
         </div>
         <div style="display:flex; gap:6px; align-items:center;">
@@ -72,17 +72,17 @@
     <!-- Live Inspector Strip -->
     <div id="mapInspector" style="margin-top:12px; padding:12px 14px; background:var(--surface-subtle); border-left:3px solid var(--accent); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div>
-            <div class="mono muted" id="mapInsMeta" style="font-size:11px;">HOVER OR CLICK ANY COUNTRY OR CHOKEPOINT</div>
-            <div id="mapInsTitle" style="font-weight:700; font-size:15.5px; margin-top:2px;">Explore Live Global Exposure</div>
-            <div id="mapInsSub" class="muted" style="font-size:13.5px;">Use + / &minus; or scroll to zoom into the Middle East, Europe, or Indo-Pacific.</div>
+            <div class="mono muted" id="mapInsMeta" style="font-size:11px;">HOVER OR CLICK ANY COUNTRY OR SHIPPING ROUTE</div>
+            <div id="mapInsTitle" style="font-weight:700; font-size:15.5px; margin-top:2px;">Click Any Country or Shipping Route</div>
+            <div id="mapInsSub" class="muted" style="font-size:13.5px;">Use + / &minus; or scroll to zoom into the Middle East, Europe, or Asia.</div>
         </div>
-        <a id="mapInsLink" href="/countries" class="btn sm">Browse Country Hubs &rarr;</a>
+        <a id="mapInsLink" href="/countries" class="btn sm">Browse All Countries &rarr;</a>
     </div>
 </section>
 
-<!-- 7 Strategic Maritime Chokepoints Status Board -->
-<section style="margin-bottom:28px;" aria-label="Strategic maritime chokepoints">
-    <h2 style="font-size:var(--text-xl); margin-bottom:12px;">7 Strategic Maritime Chokepoints</h2>
+<!-- 7 Key Global Shipping Routes Status Board -->
+<section style="margin-bottom:28px;" aria-label="Key global shipping routes">
+    <h2 style="font-size:var(--text-xl); margin-bottom:12px;">7 Key Global Shipping Routes</h2>
     <div class="brief-grid">
         {% for cp in map_data.chokepoints %}
         <div class="card" style="{% if cp.status == 'elevated' %}border-left:3px solid var(--accent);{% endif %}">

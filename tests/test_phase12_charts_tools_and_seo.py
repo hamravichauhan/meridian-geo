@@ -162,11 +162,16 @@ class TestPhase12ChartsToolsAndSEO(unittest.TestCase):
         # /map & /api/v1/map
         map_resp = client.get("/map")
         self.assertEqual(map_resp.status_code, 200)
-        self.assertIn("Global Flashpoints &amp; Maritime Chokepoints", map_resp.text)
+        self.assertIn("World Hotspots &amp; Key Shipping Routes", map_resp.text)
         self.assertIn("Strait of Hormuz", map_resp.text)
         map_api = client.get("/api/v1/map").json()
         self.assertGreaterEqual(map_api["active_countries"], 3)
         self.assertEqual(map_api["elevated_chokepoints"], 1)
+
+        # /health reports live RAM telemetry and expanded 46-feed registry
+        h_json = client.get("/health").json()
+        self.assertIn("ram_mb", h_json)
+        self.assertGreaterEqual(h_json.get("feeds_configured", 0), 45)
 
         # /daily & /daily.xml & /api/v1/daily
         daily_resp = client.get("/daily")

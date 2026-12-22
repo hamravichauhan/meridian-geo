@@ -82,7 +82,7 @@ class TestPhase8HubsAndArcs(unittest.TestCase):
 
         hub = self.client.get("/country/IND")
         self.assertEqual(hub.status_code, 200)
-        self.assertIn("India — Geopolitical &amp; Macro Exposure", hub.text)
+        self.assertIn("India &mdash; News &amp; Key Data", hub.text)
         self.assertIn("6.5%", hub.text)
         self.assertIn("United States (2)", hub.text)
 

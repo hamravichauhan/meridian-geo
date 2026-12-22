@@ -34,11 +34,11 @@
         {% if hub.currency %}<span class="tag">{{ hub.currency }}</span>{% endif %}
         <span class="mono muted" style="font-size:12px;">{{ hub.brief_count }} ACTIVE BRIEF{% if hub.brief_count != 1 %}S{% endif %}</span>
     </div>
-    <h1 style="font-size:var(--text-2xl); margin:0 0 12px;">{{ hub.name }} — Geopolitical &amp; Macro Exposure</h1>
+    <h1 style="font-size:var(--text-2xl); margin:0 0 12px;">{{ hub.name }} &mdash; News &amp; Key Data</h1>
 
     {% if hub.top_partners %}
     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <span class="mono muted" style="font-size:11.5px;">ACTIVE BILATERAL LINKS:</span>
+        <span class="mono muted" style="font-size:11.5px;">MOST LINKED COUNTRIES:</span>
         {% for p in hub.top_partners %}
         <a href="/country/{{ p.iso3 }}" class="chip" style="min-height:32px; padding:4px 10px;">{{ p.name }} ({{ p.shared_briefs }})</a>
         {% endfor %}
@@ -66,7 +66,7 @@
 
 {% if hub.facts %}
 <section style="margin-bottom:28px;" aria-label="Official country baselines">
-    <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Official Macro &amp; Exposure Baselines</h2>
+    <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Key Economic Numbers</h2>
     <div class="table-wrap">
         <table class="data-table">
             <thead>

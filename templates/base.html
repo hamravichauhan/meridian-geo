@@ -39,11 +39,11 @@
         </a>
 
         <nav class="desktop-nav" aria-label="Primary navigation">
-            <a href="/" class="nav-link {% if active_nav == 'briefs' %}active{% endif %}" {% if active_nav == 'briefs' %}aria-current="page"{% endif %}>World</a>
+            <a href="/" class="nav-link {% if active_nav == 'briefs' %}active{% endif %}" {% if active_nav == 'briefs' %}aria-current="page"{% endif %}>Top News</a>
             <a href="/daily" class="nav-link {% if active_nav == 'daily' %}active{% endif %}" {% if active_nav == 'daily' %}aria-current="page"{% endif %}>Daily</a>
             <a href="/map" class="nav-link {% if active_nav == 'map' %}active{% endif %}" {% if active_nav == 'map' %}aria-current="page"{% endif %}>Map</a>
             <a href="/compare" class="nav-link {% if active_nav == 'compare' %}active{% endif %}" {% if active_nav == 'compare' %}aria-current="page"{% endif %}>Compare</a>
-            <a href="/watcher" class="nav-link {% if active_nav == 'watcher' %}active{% endif %}" {% if active_nav == 'watcher' %}aria-current="page"{% endif %}>Watcher</a>
+            <a href="/watcher" class="nav-link {% if active_nav == 'watcher' %}active{% endif %}" {% if active_nav == 'watcher' %}aria-current="page"{% endif %}>Track Pages</a>
         </nav>
 
         <div class="nav-actions">
@@ -55,12 +55,12 @@
     <div class="mobile-subnav">
         <div class="shell" style="padding-top:6px; padding-bottom:6px;">
             <nav class="chip-strip" aria-label="Mobile navigation">
-                <a href="/" class="chip {% if active_nav == 'briefs' %}active{% endif %}">World</a>
+                <a href="/" class="chip {% if active_nav == 'briefs' %}active{% endif %}">Top News</a>
                 <a href="/daily" class="chip {% if active_nav == 'daily' %}active{% endif %}">Daily</a>
                 <a href="/map" class="chip {% if active_nav == 'map' %}active{% endif %}">Map</a>
                 <a href="/compare" class="chip {% if active_nav == 'compare' %}active{% endif %}">Compare</a>
                 <a href="/countries" class="chip {% if active_nav == 'countries' %}active{% endif %}">Countries</a>
-                <a href="/watcher" class="chip {% if active_nav == 'watcher' %}active{% endif %}">Watcher</a>
+                <a href="/watcher" class="chip {% if active_nav == 'watcher' %}active{% endif %}">Track Pages</a>
             </nav>
         </div>
     </div>
@@ -74,12 +74,12 @@
     <div class="shell" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
         <span class="mono">MERIDIAN — INDEPENDENT GEOPOLITICAL INTELLIGENCE</span>
         <span class="mono" style="display:flex; gap:16px; flex-wrap:wrap;">
-            <a href="/daily" style="text-decoration:underline;">Daily Brief</a>
-            <a href="/map" style="text-decoration:underline;">Risk Map</a>
-            <a href="/compare" style="text-decoration:underline;">Compare</a>
+            <a href="/daily" style="text-decoration:underline;">Today's Top 5</a>
+            <a href="/map" style="text-decoration:underline;">World Map</a>
+            <a href="/compare" style="text-decoration:underline;">Compare Countries</a>
             <a href="/countries" style="text-decoration:underline;">Countries</a>
-            <a href="/watcher" style="text-decoration:underline;">URL Watcher</a>
-            <a href="/methodology" style="text-decoration:underline;">Methodology</a>
+            <a href="/watcher" style="text-decoration:underline;">Track Official Pages</a>
+            <a href="/methodology" style="text-decoration:underline;">How We Fact-Check</a>
             <a href="https://extrovertnerd.ravichauhanbhai26.workers.dev" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">ExtrovertNerd &nearr;</a>
         </span>
     </div>
@@ -97,11 +97,11 @@
         <div id="cmdResults" style="max-height:360px; overflow-y:auto; padding:10px 14px;">
             <div class="mono muted" style="font-size:11.5px; margin-bottom:8px;">QUICK JUMPS</div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <a href="/daily" class="chip">60-Sec Daily Brief</a>
-                <a href="/map" class="chip">Chokepoint Map</a>
+                <a href="/daily" class="chip">Today's Top 5</a>
+                <a href="/map" class="chip">World Map</a>
                 <a href="/compare?a=IND&amp;b=USA" class="chip">Compare India vs US</a>
                 <a href="/compare?a=IND&amp;b=CHN" class="chip">Compare India vs China</a>
-                <a href="/countries" class="chip">Country Hubs</a>
+                <a href="/countries" class="chip">News by Country</a>
             </div>
         </div>
     </div>
@@ -172,7 +172,7 @@
                     if (matchedC.length >= 2) {
                         html += '<div style="margin-bottom:10px;"><a class="btn sm primary" href="/compare?a=' + matchedC[0] + '&b=' + matchedC[1] + '">Compare ' + matchedC[0] + ' vs ' + matchedC[1] + ' &rarr;</a></div>';
                     } else if (matchedC.length === 1) {
-                        html += '<div style="margin-bottom:10px;"><a class="btn sm" href="/country/' + matchedC[0] + '">Open ' + matchedC[0] + ' Country Exposure Hub &rarr;</a></div>';
+                        html += '<div style="margin-bottom:10px;"><a class="btn sm" href="/country/' + matchedC[0] + '">Open ' + matchedC[0] + ' News &amp; Data &rarr;</a></div>';
                     }
                     try {
                         var r = await fetch('/api/v1/dossiers?q=' + encodeURIComponent(q) + '&limit=6');

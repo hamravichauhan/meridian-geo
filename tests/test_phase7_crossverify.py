@@ -149,7 +149,7 @@ class TestPhase7CrossVerifyAndBIS(unittest.TestCase):
         detail = self.client.get("/brief/us-china-chip-tariffs-2026")
         self.assertEqual(detail.status_code, 200)
         self.assertIn("official release", detail.text)
-        self.assertIn("Divergent Official Claims", detail.text)
+        self.assertIn("Where Officials Disagree", detail.text)
         self.assertIn("Beijing Rejects US Semiconductor Export Controls", detail.text)
 
 

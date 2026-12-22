@@ -773,12 +773,31 @@ def methodology_page(request: Request):
 # ---------------------------------------------------------------------------
 # JSON & CSV API Routes
 # ---------------------------------------------------------------------------
+def _process_ram_mb() -> float:
+    """Reads live process RSS memory in MB (Linux /proc/self/status or POSIX getrusage)."""
+    try:
+        with open("/proc/self/status", "r", encoding="utf-8") as fp:
+            for ln in fp:
+                if ln.startswith("VmRSS:"):
+                    return round(int(ln.split()[1]) / 1024.0, 1)
+    except Exception:
+        pass
+    try:
+        import resource, sys
+        raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return round(raw / (1024.0 * 1024.0) if sys.platform == "darwin" else raw / 1024.0, 1)
+    except Exception:
+        return 0.0
+
+
 @app.get("/health")
 @app.get("/api/v1/health")
 def health_endpoint():
     return {
         "status": "ok",
         "service": "meridian",
+        "ram_mb": _process_ram_mb(),
+        "feeds_configured": len(_cfg.RSS_FEEDS),
         "database": _global_stats(),
         "worker": _WORKER.health_snapshot(),
     }

@@ -16,11 +16,11 @@
 
 <section style="margin-bottom:24px;">
     <div class="mono accent-text" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em; margin-bottom:6px;">
-        BILATERAL INTELLIGENCE WORKBENCH
+        COMPARE TWO COUNTRIES
     </div>
     <h1 style="font-size:var(--text-2xl); margin-bottom:8px;">{{ comp.name_a }} vs. {{ comp.name_b }}</h1>
     <p class="muted" style="max-width:740px; margin:0 0 16px;">
-        Verified bilateral merchandise trade, central bank policy rates, macro exposure, defense spending, currency trajectory, and shared Meridian briefs.
+        Compare trade between both countries, interest rates, economic growth, defense spending, currency strength, and shared news.
     </p>
 
     <form id="compareForm" action="/compare" method="get" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
@@ -51,7 +51,7 @@
 
 {% if comp.trade_facts %}
 <section style="margin-bottom:24px;" aria-label="Bilateral trade snapshot">
-    <div class="mono muted" style="font-size:11.5px; font-weight:600; margin-bottom:8px;">BILATERAL MERCHANDISE TRADE ({{ comp.trade_period }})</div>
+    <div class="mono muted" style="font-size:11.5px; font-weight:600; margin-bottom:8px;">TRADE BETWEEN BOTH COUNTRIES ({{ comp.trade_period }})</div>
     <div class="story-nums-grid">
         {% for tf in comp.trade_facts[:3] %}
         <div class="kpi-tile">
@@ -98,7 +98,7 @@
 
 {% if comp.rows %}
 <section style="margin-bottom:28px;" aria-label="Side-by-side macro scorecard">
-    <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Official Macro &amp; Strategic Scorecard</h2>
+    <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Key Numbers Side by Side</h2>
     <div class="table-wrap">
         <table class="data-table">
             <thead>
@@ -106,9 +106,9 @@
                     <th>Indicator</th>
                     <th><a href="/country/{{ comp.iso_a }}" style="text-decoration:underline;">{{ comp.name_a }}</a></th>
                     <th><a href="/country/{{ comp.iso_b }}" style="text-decoration:underline;">{{ comp.name_b }}</a></th>
-                    <th>Spread / Edge</th>
+                    <th>Difference</th>
                     <th>Period</th>
-                    <th>Dataset</th>
+                    <th>Source</th>
                 </tr>
             </thead>
             <tbody>
@@ -134,10 +134,10 @@
 
 <section aria-label="Shared intelligence briefs">
     <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-        <h2 style="font-size:var(--text-xl); margin:0;">Shared Intelligence Briefs ({{ comp.shared_briefs | length }})</h2>
+        <h2 style="font-size:var(--text-xl); margin:0;">Stories Involving Both Countries ({{ comp.shared_briefs | length }})</h2>
         <div style="display:flex; gap:10px;">
-            <a href="/country/{{ comp.iso_a }}" class="mono accent-text" style="font-size:12px; text-decoration:underline;">{{ comp.name_a }} Hub &rarr;</a>
-            <a href="/country/{{ comp.iso_b }}" class="mono accent-text" style="font-size:12px; text-decoration:underline;">{{ comp.name_b }} Hub &rarr;</a>
+            <a href="/country/{{ comp.iso_a }}" class="mono accent-text" style="font-size:12px; text-decoration:underline;">{{ comp.name_a }} News &rarr;</a>
+            <a href="/country/{{ comp.iso_b }}" class="mono accent-text" style="font-size:12px; text-decoration:underline;">{{ comp.name_b }} News &rarr;</a>
         </div>
     </div>
     {% if comp.shared_briefs %}

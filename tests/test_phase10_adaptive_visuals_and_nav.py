@@ -145,14 +145,14 @@ class TestPhase10AdaptiveVisualsAndNav(unittest.TestCase):
         finally:
             conn.close()
 
-        # Upgrade #1 & #2: Homepage World->Region->Country->Pillar flow + Focus Lens
+        # Upgrade #1 & #2: Homepage World->Region->Country->Topic flow + Focus Lens
         home = self.client.get("/")
         self.assertEqual(home.status_code, 200)
         self.assertIn("FOCUS:", home.text)
         self.assertIn("Moving the World Today", home.text)
-        self.assertIn("Impact by Region", home.text)
-        self.assertIn("Jump to a Country", home.text)
-        self.assertIn("Explore by Pillar", home.text)
+        self.assertIn("By Region", home.text)
+        self.assertIn("By Country", home.text)
+        self.assertIn("Browse by Topic", home.text)
 
         ind_focus = self.client.get("/?focus=IND")
         self.assertEqual(ind_focus.status_code, 200)
@@ -175,9 +175,9 @@ class TestPhase10AdaptiveVisualsAndNav(unittest.TestCase):
         self.assertIn("India Exposure", txt)
         self.assertIn("Key Figures in This Event", txt)
         self.assertIn("25%", txt)
-        # Executive Top (Visual Data + What Happens Next) must appear BEFORE Analyst Proof (Auditable Fact Sheet)
-        self.assertLess(txt.index("Visual Data &amp; Context"), txt.index("Auditable Fact &amp; Number Sheet"))
-        self.assertLess(txt.index("What Happens Next"), txt.index("Auditable Fact &amp; Number Sheet"))
+        # Executive Top (Visual Data + What Happens Next) must appear BEFORE Analyst Proof (Verified Numbers)
+        self.assertLess(txt.index("Visual Data &amp; Context"), txt.index("All Verified Numbers &amp; Data Sources"))
+        self.assertLess(txt.index("What Happens Next"), txt.index("All Verified Numbers &amp; Data Sources"))
 
 
 if __name__ == "__main__":

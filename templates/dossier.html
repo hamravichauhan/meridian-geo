@@ -61,10 +61,10 @@
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                 {% if not deep_is_persisted %}
-                <button type="button" id="deepenBtn" class="btn sm primary">Deepen Full-Text Report</button>
+                <button type="button" id="deepenBtn" class="btn sm primary">Load Deeper Analysis</button>
                 {% endif %}
                 <button type="button" id="saveBriefBtn" class="btn sm">Save Brief</button>
-                <button type="button" id="copyMdBtn" class="btn sm">Copy Markdown</button>
+                <button type="button" id="copyMdBtn" class="btn sm">Copy Full Brief</button>
                 <button type="button" id="copyCiteBtn" class="btn sm">Copy Citation</button>
             </div>
         </div>
@@ -81,23 +81,23 @@
         {% if dossier.impact_score %}
         <details style="margin-bottom:16px; border:1px solid var(--line); background:var(--white); padding:10px 14px;">
             <summary class="mono" style="font-size:11.5px; cursor:pointer; font-weight:600; color:var(--ink);">
-                WHY THIS SCORED {{ dossier.impact_score }}/100 — 4-AXIS IMPACT BREAKDOWN
+                WHY THIS STORY IS RANKED {{ dossier.impact_score }}/100
             </summary>
             <div class="impact-breakdown-grid">
                 <div>
-                    <div class="mono muted" style="font-size:11px;">CORROBORATION: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.corroboration }}/35</strong></div>
+                    <div class="mono muted" style="font-size:11px;">MULTIPLE SOURCES: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.corroboration }}/35</strong></div>
                     <div class="bd-bar-track"><div class="bd-bar-fill" style="width:{{ (dossier.impact_breakdown.corroboration * 100 / 35) | int }}%;"></div></div>
                 </div>
                 <div>
-                    <div class="mono muted" style="font-size:11px;">OFFICIAL WEIGHT: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.official }}/25</strong></div>
+                    <div class="mono muted" style="font-size:11px;">OFFICIAL NOTICES: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.official }}/25</strong></div>
                     <div class="bd-bar-track"><div class="bd-bar-fill" style="width:{{ (dossier.impact_breakdown.official * 100 / 25) | int }}%;"></div></div>
                 </div>
                 <div>
-                    <div class="mono muted" style="font-size:11px;">GLOBAL SPILLOVER: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.geo_weight }}/25</strong></div>
+                    <div class="mono muted" style="font-size:11px;">GLOBAL REACH: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.geo_weight }}/25</strong></div>
                     <div class="bd-bar-track"><div class="bd-bar-fill" style="width:{{ (dossier.impact_breakdown.geo_weight * 100 / 25) | int }}%;"></div></div>
                 </div>
                 <div>
-                    <div class="mono muted" style="font-size:11px;">SHOCK SEVERITY: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.shock }}/15</strong></div>
+                    <div class="mono muted" style="font-size:11px;">EVENT SIZE: <strong style="color:var(--ink);">{{ dossier.impact_breakdown.shock }}/15</strong></div>
                     <div class="bd-bar-track"><div class="bd-bar-fill" style="width:{{ (dossier.impact_breakdown.shock * 100 / 15) | int }}%;"></div></div>
                 </div>
             </div>
@@ -108,15 +108,15 @@
     <!-- Sticky Section Jump Bar -->
     <nav class="jump-bar" aria-label="Brief sections">
         <a href="#summary" class="jump-link">Summary</a>
-        {% if charts %}<a href="#charts" class="jump-link">Visual Data</a>{% endif %}
-        {% if shock_sim %}<a href="#shock-sim" class="jump-link">What-If Simulator</a>{% endif %}
-        <a href="#deep-dive" class="jump-link">Deep Dive</a>
-        {% if deep.actors %}<a href="#actors" class="jump-link">Actors &amp; Leverage</a>{% endif %}
-        {% if deep.transmission %}<a href="#transmission" class="jump-link">Impact Chain</a>{% endif %}
-        {% if deep.scenarios %}<a href="#scenarios" class="jump-link">Scenarios</a>{% endif %}
-        {% if deep.regional_framing and deep.regional_framing.blocs %}<a href="#capitals" class="jump-link">How Capitals Frame</a>{% endif %}
-        <a href="#ask-ai" class="jump-link">Ask Analyst</a>
-        <a href="#receipts" class="jump-link">Receipts &amp; Sources</a>
+        {% if charts %}<a href="#charts" class="jump-link">Charts</a>{% endif %}
+        {% if shock_sim %}<a href="#shock-sim" class="jump-link">Calculator</a>{% endif %}
+        <a href="#deep-dive" class="jump-link">Full Analysis</a>
+        {% if deep.actors %}<a href="#actors" class="jump-link">Who's Involved</a>{% endif %}
+        {% if deep.transmission %}<a href="#transmission" class="jump-link">Real-World Impact</a>{% endif %}
+        {% if deep.scenarios %}<a href="#scenarios" class="jump-link">What's Next</a>{% endif %}
+        {% if deep.regional_framing and deep.regional_framing.blocs %}<a href="#capitals" class="jump-link">Regional Views</a>{% endif %}
+        <a href="#ask-ai" class="jump-link">Ask Question</a>
+        <a href="#receipts" class="jump-link">Fact Check &amp; Sources</a>
     </nav>
 
     <!-- LAYER 1: 20-SECOND EXECUTIVE VERDICT -->
@@ -226,7 +226,7 @@
             {% endif %}
             {% if deep.narrative.mechanics %}
             <div class="deep-block">
-                <div class="mono" style="font-size:11px; font-weight:700; letter-spacing:0.06em; color:var(--ink);">02 &middot; MECHANICS &amp; STAKES</div>
+                <div class="mono" style="font-size:11px; font-weight:700; letter-spacing:0.06em; color:var(--ink);">02 &middot; HOW IT WORKS &amp; WHAT'S AT STAKE</div>
                 <p class="prose-measure">{{ deep.narrative.mechanics }}</p>
             </div>
             {% endif %}
@@ -245,18 +245,18 @@
     </section>
     {% endif %}
 
-    <!-- LAYER 4: KEY ACTORS & LEVERAGE MATRIX -->
+    <!-- LAYER 4: WHO IS INVOLVED -->
     {% if deep.actors %}
-    <section id="actors" style="margin-bottom:26px;" aria-label="Key actors and leverage matrix">
-        <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Key Actors &amp; Leverage Matrix</h2>
+    <section id="actors" style="margin-bottom:26px;" aria-label="Who is involved">
+        <h2 style="font-size:var(--text-xl); margin-bottom:10px;">Who Is Involved &amp; What They Hold</h2>
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>Actor</th>
-                        <th>Position in This Event</th>
-                        <th>Leverage / Macro Baseline</th>
-                        <th>Exposure / Vulnerability</th>
+                        <th>Country / Group</th>
+                        <th>Role in This Story</th>
+                        <th>Key Strength / Data</th>
+                        <th>Main Risk</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -295,13 +295,13 @@
         {% if deep.winners_losers and (deep.winners_losers.winners or deep.winners_losers.losers) %}
         <div class="split-grid">
             <div class="card" style="border-left:3px solid var(--kept);">
-                <div class="mono" style="font-size:11px; font-weight:700; color:var(--kept); margin-bottom:8px;">WHO GAINS LEVERAGE OR SHARE</div>
+                <div class="mono" style="font-size:11px; font-weight:700; color:var(--kept); margin-bottom:8px;">WHO BENEFITS</div>
                 <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
                     {% for w in deep.winners_losers.winners %}<li>{{ w }}</li>{% endfor %}
                 </ul>
             </div>
             <div class="card" style="border-left:3px solid var(--broken);">
-                <div class="mono" style="font-size:11px; font-weight:700; color:var(--broken); margin-bottom:8px;">WHO ABSORBS COST OR RISK</div>
+                <div class="mono" style="font-size:11px; font-weight:700; color:var(--broken); margin-bottom:8px;">WHO GETS HURT</div>
                 <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
                     {% for l in deep.winners_losers.losers %}<li>{{ l }}</li>{% endfor %}
                 </ul>
@@ -311,10 +311,10 @@
     </section>
     {% endif %}
 
-    <!-- LAYER 6: SCENARIO TREE & WATCH-TRIGGERS -->
+    <!-- LAYER 6: WHAT HAPPENS NEXT -->
     {% if deep.scenarios %}
-    <section id="scenarios" style="margin-bottom:26px;" aria-label="Forward scenarios and watch triggers">
-        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">What Happens Next — Scenario Tree</h2>
+    <section id="scenarios" style="margin-bottom:26px;" aria-label="3 ways this could play out">
+        <h2 style="font-size:var(--text-xl); margin-bottom:12px;">What Happens Next &mdash; 3 Possible Paths</h2>
         <div class="scenario-grid">
             {% for sc in deep.scenarios %}
             <div class="card {% if loop.index == 1 %}scenario-baseline horizon-immediate{% elif loop.index == 2 %}scenario-escalation horizon-medium{% else %}scenario-offramp horizon-structural{% endif %}">
@@ -332,7 +332,7 @@
 
         {% if dossier.impact_matrix.watch_triggers %}
         <div class="card">
-            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:8px;">UPCOMING WATCH-TRIGGERS</div>
+            <div class="mono muted" style="font-size:11px; font-weight:600; margin-bottom:8px;">KEY DATES &amp; EVENTS TO WATCH</div>
             <div style="display:flex; flex-direction:column; gap:8px;">
                 {% for trig in dossier.impact_matrix.watch_triggers %}
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:6px; border-top:1px dashed var(--line);">
@@ -355,8 +355,8 @@
     {% if deep.regional_framing and deep.regional_framing.blocs %}
     <section id="capitals" style="margin-bottom:26px;" aria-label="How different capitals frame this story">
         <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-            <h2 style="font-size:var(--text-xl); margin:0;">How Capitals Frame This</h2>
-            <span class="mono muted" style="font-size:12px;">{{ deep.regional_framing.blocs | length }} regional perspective{% if deep.regional_framing.blocs | length != 1 %}s{% endif %}</span>
+            <h2 style="font-size:var(--text-xl); margin:0;">How Different Regions Report This</h2>
+            <span class="mono muted" style="font-size:12px;">{{ deep.regional_framing.blocs | length }} region{% if deep.regional_framing.blocs | length != 1 %}s{% endif %}</span>
         </div>
         {% if deep.regional_framing.blindspot_note %}
         <p class="muted" style="font-size:13.5px; margin:0 0 12px;">{{ deep.regional_framing.blindspot_note }}</p>
@@ -412,9 +412,9 @@
         <div id="aiAnalystOutput" class="ai-output" aria-live="polite"></div>
     </section>
 
-    <!-- ================= VERIFICATION & PRIMARY RECEIPTS ================= -->
+    <!-- ================= FACT CHECK & SOURCES ================= -->
     <div id="receipts" style="border-top:2px solid var(--line); padding-top:24px; margin-bottom:20px;">
-        <div class="mono muted" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em;">VERIFICATION &amp; PRIMARY DATA RECEIPTS</div>
+        <div class="mono muted" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em;">FACT CHECK &amp; SOURCES</div>
     </div>
 
     {% if dossier.confirmed or dossier.unverified %}
@@ -422,8 +422,8 @@
         {% if dossier.confirmed %}
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h2 style="font-size:16px; margin:0;">Confirmed</h2>
-                <span class="tag verified">Official / Multi-Source</span>
+                <h2 style="font-size:16px; margin:0;">Confirmed Facts</h2>
+                <span class="tag verified">Official / Multiple Sources</span>
             </div>
             <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
                 {% for item in dossier.confirmed %}<li>{{ item }}</li>{% endfor %}
@@ -433,7 +433,7 @@
         {% if dossier.unverified %}
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h2 style="font-size:16px; margin:0;">Developing / Unverified</h2>
+                <h2 style="font-size:16px; margin:0;">Still Developing</h2>
                 <span class="tag developing">Single Source</span>
             </div>
             <ul class="brief-bullets" style="font-size:14.5px; margin:0;">
@@ -445,9 +445,9 @@
     {% endif %}
 
     {% if dossier.divergent_claims %}
-    <section class="card" style="margin-bottom:24px; border-left:3px solid var(--partial);" aria-label="Divergent official claims">
+    <section class="card" style="margin-bottom:24px; border-left:3px solid var(--partial);" aria-label="Where officials disagree">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <h2 style="font-size:17px; margin:0;">Divergent Official Claims</h2>
+            <h2 style="font-size:17px; margin:0;">Where Officials Disagree</h2>
             <span class="tag developing">Disputed</span>
         </div>
         <div style="display:flex; flex-direction:column; gap:8px;">
@@ -468,8 +468,8 @@
     {% if facts %}
     <section id="facts-sheet" style="margin-bottom:26px;" aria-label="Auditable fact and number sheet">
         <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <h2 style="font-size:var(--text-xl); margin:0;">Auditable Fact &amp; Number Sheet</h2>
-            <span class="mono muted" style="font-size:12px;">Primary official datasets</span>
+            <h2 style="font-size:var(--text-xl); margin:0;">All Verified Numbers &amp; Data Sources</h2>
+            <span class="mono muted" style="font-size:12px;">Official public datasets</span>
         </div>
         <div class="table-wrap">
             <table class="data-table">

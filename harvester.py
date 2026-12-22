@@ -45,6 +45,7 @@ _NOISE_TITLE_RE = re.compile(
     r"enforcement\s+action\s+with\s+former\s+employee|prohibition\s+order|former\s+employee\s+of|"
     r"termination\s+of\s+enforcement|written\s+agreement\s+with\s+.*bank|"
     r"approval\s+of\s+application\s+by|bank\s+holding\s+company|fishing\s+opportunities|total\s+allowable\s+catches|"
+    r"variable\s+rate\s+repo|vrr\s+auction|underwriting\s+auction|family\s+land\s+scheme|treasury\s+bills\s+auction|"
     r"call\s+for\s+papers|minutes\s+of\s+the\s+meeting|appoints\s+new\s+director|"
     r"supervisory\s+board\s+chair|commemorative\s+coin|"
     r"horoscope|celebrity|box\s+office|cricket\s+score|football\s+match|weather\s+forecast|obituary"
@@ -476,7 +477,7 @@ def harvest_all_feeds(
     feeds: Optional[Sequence[Dict[str, Any]]] = None,
     *,
     db_path: str = "",
-    max_workers: int = 8,
+    max_workers: int = 10,
     max_items_per_feed: int = 10,
     timeout: int = 7,
     include_extrovertnerd: bool = True,

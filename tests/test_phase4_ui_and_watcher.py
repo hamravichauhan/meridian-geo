@@ -147,7 +147,7 @@ class TestPhase4UIAndWatcher(unittest.TestCase):
 
         detail = self.client.get("/brief/us-india-tariff-2026-12-21")
         self.assertEqual(detail.status_code, 200)
-        self.assertIn("Auditable Fact &amp; Number Sheet", detail.text)
+        self.assertIn("All Verified Numbers &amp; Data Sources", detail.text)
         self.assertIn("data-label=\"Metric\"", detail.text)
         self.assertIn("$118.2B", detail.text)
         self.assertIn("What Happens Next", detail.text)
