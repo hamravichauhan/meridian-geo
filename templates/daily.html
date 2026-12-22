@@ -8,47 +8,68 @@
     <span>Daily World Brief</span>
 </nav>
 
-<section style="margin-bottom:24px;">
-    <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; border-bottom:2px solid var(--line); padding-bottom:16px;">
+<section style="margin-bottom:28px; border-bottom:1px solid var(--line); padding-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:16px;">
         <div>
-            <div class="mono accent-text" style="font-size:11.5px; font-weight:600; letter-spacing:0.06em; margin-bottom:6px;">
-                DAILY EXECUTIVE DIGEST · {{ digest.date }}
+            <div class="mono accent-text" style="font-size:11.5px; font-weight:700; letter-spacing:0.08em; margin-bottom:8px;">
+                DAILY EXECUTIVE DIGEST &middot; {{ digest.date }}
             </div>
-            <h1 style="font-size:var(--text-2xl); margin:0 0 6px;">The 60-Second World Brief</h1>
-            <p class="muted" style="margin:0;">Top 5 highest-impact geopolitical developments right now — verified against primary wires and official datasets.</p>
+            <h1 style="font-size:var(--text-2xl); margin:0 0 8px; letter-spacing:-0.025em;">The 60-Second World Brief</h1>
+            <p class="muted" style="margin:0; font-size:16px; max-width:640px;">
+                Today's five highest-impact global developments &mdash; distilled from primary wires and anchored to verified official datasets.
+            </p>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="copyDigestBtn" class="btn sm primary">Copy Daily Digest</button>
-            <a href="/daily.xml" class="btn sm">Daily RSS</a>
-            <button type="button" onclick="window.print()" class="btn sm">Print / PDF</button>
-        </div>
+        <button type="button" id="copyDigestBtn" class="btn primary">Copy Daily Digest</button>
     </div>
 </section>
 
-<section style="display:flex; flex-direction:column; gap:16px; margin-bottom:30px;" aria-label="Top 5 daily briefs">
+<section style="display:flex; flex-direction:column; gap:18px; margin-bottom:36px;" aria-label="Top 5 daily briefs">
     {% for it in digest["items"] %}
-    <article class="card" style="border-left:3px solid {% if it.impact_score >= 60 %}var(--accent){% else %}var(--line){% endif %};">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-            <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                <span class="mono accent-text" style="font-weight:700; font-size:13px;">#{{ loop.index }}</span>
-                <span class="tag">{{ it.pillar_label }}</span>
-                {% for c in it.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
-            </div>
-            <span class="mono muted" style="font-size:12px;">Impact <strong style="color:var(--ink);">{{ it.impact_score }}/100</strong> · {{ it.event_date }}</span>
+    <article class="card daily-item {% if it.impact_score >= 60 %}daily-item-high{% endif %}">
+        <div class="daily-num-col">
+            <span class="daily-num">{{ "%02d" | format(loop.index) }}</span>
+            <div class="mono muted" style="font-size:10.5px; margin-top:4px;">IMPACT</div>
+            <div class="mono" style="font-size:14px; font-weight:700; color:{% if it.impact_score >= 60 %}var(--accent-text){% else %}var(--ink){% endif %};">{{ it.impact_score }}</div>
         </div>
 
-        <h2 style="font-size:20px; margin:0 0 8px; line-height:1.3;">
-            <a href="/brief/{{ it.slug }}" style="text-decoration:underline; text-underline-offset:3px;">{{ it.title }}</a>
-        </h2>
-        <p style="font-size:15.5px; line-height:1.6; margin:0 0 12px; color:var(--ink);">{{ it.verdict }}</p>
+        <div class="daily-body-col">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    <span class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.04em;">{{ it.pillar_label | upper }}</span>
+                    <span class="mono muted" style="font-size:11px;">&middot; {{ it.event_date }}</span>
+                </div>
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                    {% for c in it.countries[:3] %}<a href="/country/{{ c }}" class="tag">{{ c }}</a>{% endfor %}
+                </div>
+            </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px dashed var(--line); padding-top:10px;">
-            <span class="mono muted" style="font-size:11.5px;">
-                {{ it.source_count }} source{% if it.source_count != 1 %}s{% endif %}
-                {% if it.fact_count %} · {{ it.fact_count }} official metrics{% endif %}
-                {% if it.chart_count %} · {{ it.chart_count }} chart{% if it.chart_count != 1 %}s{% endif %}{% endif %}
-            </span>
-            <a href="/brief/{{ it.slug }}" class="mono accent-text" style="font-size:12.5px; font-weight:600;">Read Full 7-Layer Brief &rarr;</a>
+            <h2 style="font-size:clamp(1.18rem, 2vw, 1.4rem); margin:0 0 10px; line-height:1.28; letter-spacing:-0.015em;">
+                <a href="/brief/{{ it.slug }}" class="card-headline-link">{{ it.title }}</a>
+            </h2>
+
+            <p class="prose-measure" style="font-size:15.5px; margin:0 0 12px; color:var(--ink);">{{ it.verdict }}</p>
+
+            {% if it.extra_bullets %}
+            <ul class="brief-bullets prose-measure" style="font-size:14px; color:var(--muted); margin:0 0 12px;">
+                {% for eb in it.extra_bullets %}<li>{{ eb }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+
+            {% if it.top_metric %}
+            <div class="metric-callout-pill">
+                <span class="mono accent-text" style="font-size:10.5px; font-weight:700; margin-right:8px;">OFFICIAL DATA</span>
+                <span class="mono" style="font-size:12px; color:var(--ink);">{{ it.top_metric }}</span>
+            </div>
+            {% endif %}
+
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px solid var(--line); padding-top:12px; margin-top:12px;">
+                <span class="mono muted" style="font-size:11.5px;">
+                    {{ it.source_count }} source{% if it.source_count != 1 %}s{% endif %}
+                    {% if it.fact_count %} &middot; {{ it.fact_count }} official metrics{% endif %}
+                    {% if it.chart_count %} &middot; {{ it.chart_count }} interactive chart{% if it.chart_count != 1 %}s{% endif %}{% endif %}
+                </span>
+                <a href="/brief/{{ it.slug }}" class="mono accent-text" style="font-size:12.5px; font-weight:600;">Open Full 7-Layer Brief &rarr;</a>
+            </div>
         </div>
     </article>
     {% else %}

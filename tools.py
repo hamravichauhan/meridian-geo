@@ -486,7 +486,9 @@ def build_daily_digest(*, limit: int = 5, db_path: str = "") -> Dict[str, Any]:
             SELECT d.*,
                    da.bottom_line AS deep_bottom_line,
                    (SELECT COUNT(*) FROM dossier_facts f WHERE f.dossier_id = d.id) AS fact_count,
-                   (SELECT COUNT(*) FROM dossier_charts c WHERE c.dossier_id = d.id) AS chart_count
+                   (SELECT COUNT(*) FROM dossier_charts c WHERE c.dossier_id = d.id) AS chart_count,
+                   (SELECT f.metric_name || ': ' || f.metric_value || ' (' || f.period || ')'
+                    FROM dossier_facts f WHERE f.dossier_id = d.id ORDER BY f.id ASC LIMIT 1) AS top_metric
             FROM dossiers d
             LEFT JOIN dossier_deep_analysis da ON da.dossier_id = d.id
             WHERE d.status = 'active'
@@ -510,6 +512,7 @@ def build_daily_digest(*, limit: int = 5, db_path: str = "") -> Dict[str, Any]:
         except Exception:
             countries = []
         verdict = str(d.get("deep_bottom_line") or "").strip() or (str(bullets[0]) if bullets else str(d["title"]))
+        extra_bullets = [b for b in bullets[:3] if b and b.strip() != verdict.strip()][:2]
         imp = int(d.get("impact_score") or 0)
         items.append({
             "slug": str(d["slug"]),
@@ -523,7 +526,9 @@ def build_daily_digest(*, limit: int = 5, db_path: str = "") -> Dict[str, Any]:
             "source_count": int(d.get("source_count") or 1),
             "fact_count": int(d.get("fact_count") or 0),
             "chart_count": int(d.get("chart_count") or 0),
+            "top_metric": str(d.get("top_metric") or ""),
             "verdict": verdict,
+            "extra_bullets": extra_bullets,
         })
 
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")

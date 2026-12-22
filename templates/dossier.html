@@ -66,7 +66,6 @@
                 <button type="button" id="saveBriefBtn" class="btn sm">Save Brief</button>
                 <button type="button" id="copyMdBtn" class="btn sm">Copy Markdown</button>
                 <button type="button" id="copyCiteBtn" class="btn sm">Copy Citation</button>
-                <button type="button" id="printBriefBtn" class="btn sm">Print / PDF</button>
             </div>
         </div>
 
@@ -213,30 +212,30 @@
 
     <!-- LAYER 3: DEEP INTELLIGENCE BRIEF (3-PART NARRATIVE) -->
     {% if deep.narrative %}
-    <section id="deep-dive" style="margin-bottom:26px;" aria-label="Deep intelligence narrative">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-            <h2 style="font-size:var(--text-xl); margin:0;">Deep Intelligence Brief</h2>
+    <section id="deep-dive" style="margin-bottom:32px;" aria-label="Deep intelligence narrative">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+            <h2 style="font-size:var(--text-xl); margin:0; letter-spacing:-0.015em;">Deep Intelligence Brief</h2>
             {% if deep.sources_read_count %}<span class="mono muted" style="font-size:12px;">Synthesized from {{ deep.sources_read_count }} full-text source{% if deep.sources_read_count != 1 %}s{% endif %}</span>{% endif %}
         </div>
         <div class="deep-narrative-grid">
             {% if deep.narrative.trigger %}
-            <div class="deep-block">
-                <div class="mono accent-text" style="font-size:11px; font-weight:700;">1. WHAT TRIGGERED THIS</div>
-                <p>{{ deep.narrative.trigger }}</p>
+            <div class="deep-block deep-block-lead">
+                <div class="mono accent-text" style="font-size:11px; font-weight:700; letter-spacing:0.06em;">01 &middot; WHAT TRIGGERED THIS</div>
+                <p class="prose-measure">{{ deep.narrative.trigger }}</p>
             </div>
             {% endif %}
             {% if deep.narrative.mechanics %}
             <div class="deep-block">
-                <div class="mono" style="font-size:11px; font-weight:700; color:var(--ink);">2. MECHANICS &amp; STAKES</div>
-                <p>{{ deep.narrative.mechanics }}</p>
+                <div class="mono" style="font-size:11px; font-weight:700; letter-spacing:0.06em; color:var(--ink);">02 &middot; MECHANICS &amp; STAKES</div>
+                <p class="prose-measure">{{ deep.narrative.mechanics }}</p>
             </div>
             {% endif %}
             {% if deep.narrative.historical_context %}
             <div class="deep-block">
-                <div class="mono muted" style="font-size:11px; font-weight:700;">3. HISTORICAL CONTEXT &amp; HOW WE GOT HERE</div>
-                <p>{{ deep.narrative.historical_context }}</p>
+                <div class="mono muted" style="font-size:11px; font-weight:700; letter-spacing:0.06em;">03 &middot; HISTORICAL CONTEXT &amp; HOW WE GOT HERE</div>
+                <p class="prose-measure">{{ deep.narrative.historical_context }}</p>
                 {% if deep.narrative.safe_wiki_url %}
-                <div class="mono muted" style="font-size:11.5px; margin-top:8px;">
+                <div class="mono muted" style="font-size:11.5px; margin-top:10px;">
                     Background reference: <a href="{{ deep.narrative.safe_wiki_url }}" target="_blank" rel="noopener noreferrer" class="accent-text" style="text-decoration:underline;">{{ deep.narrative.wiki_title or 'Wikipedia' }} &nearr;</a>
                 </div>
                 {% endif %}
@@ -369,9 +368,9 @@
                     <span class="mono" style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--ink);">{{ bloc.bloc_label }}</span>
                     <span class="tag">{{ bloc.source_count }} source{% if bloc.source_count != 1 %}s{% endif %}</span>
                 </div>
-                <div style="font-size:14px; font-weight:600; line-height:1.35; margin-bottom:6px;">
+                <div style="font-size:14.5px; font-weight:600; line-height:1.38; margin-bottom:6px;">
                     {% if bloc.safe_url %}
-                    <a href="{{ bloc.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline; text-underline-offset:2px;">{{ bloc.lead_headline }}</a>
+                    <a href="{{ bloc.safe_url }}" target="_blank" rel="noopener noreferrer" class="card-headline-link">{{ bloc.lead_headline }}</a>
                     {% else %}{{ bloc.lead_headline }}{% endif %}
                 </div>
                 <div class="mono muted" style="font-size:11px;">Lead desk: {{ bloc.lead_source }}</div>
@@ -531,7 +530,7 @@
                     </div>
                     <div style="font-size:14.5px; font-weight:500; margin-top:2px;">
                         {% if ev.safe_url %}
-                        <a href="{{ ev.safe_url }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline; text-underline-offset:2px;">{{ ev.headline }}</a>
+                        <a href="{{ ev.safe_url }}" target="_blank" rel="noopener noreferrer" class="card-headline-link">{{ ev.headline }}</a>
                         {% else %}{{ ev.headline }}{% endif %}
                     </div>
                 </div>
@@ -609,9 +608,26 @@
         });
     }
 
-    var printBtn = document.getElementById('printBriefBtn');
-    if (printBtn) {
-        printBtn.addEventListener('click', function () { window.print(); });
+    // Scroll-spy active section highlight on sticky jump bar
+    var jumpLinks = Array.prototype.slice.call(document.querySelectorAll('.jump-link'));
+    if (jumpLinks.length && 'IntersectionObserver' in window) {
+        var linkById = {};
+        jumpLinks.forEach(function (a) {
+            var id = (a.getAttribute('href') || '').replace('#', '');
+            if (id) linkById[id] = a;
+        });
+        var obs = new IntersectionObserver(function (entries) {
+            entries.forEach(function (ent) {
+                if (ent.isIntersecting && linkById[ent.target.id]) {
+                    jumpLinks.forEach(function (a) { a.classList.remove('active'); });
+                    linkById[ent.target.id].classList.add('active');
+                }
+            });
+        }, { rootMargin: '-120px 0px -65% 0px', threshold: 0 });
+        Object.keys(linkById).forEach(function (id) {
+            var sec = document.getElementById(id);
+            if (sec) obs.observe(sec);
+        });
     }
 
     var deepenBtn = document.getElementById('deepenBtn');

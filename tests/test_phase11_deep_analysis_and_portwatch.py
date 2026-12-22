@@ -272,9 +272,10 @@ class TestPhase11DeepAnalysisAndPortWatch(unittest.TestCase):
             "WHAT WE DON'T KNOW YET",
             "Living Brief Log",
             "Copy Markdown",
-            "Print / PDF",
+            "Copy Citation",
         ):
             self.assertIn(expected, html, f"Missing expected section: {expected}")
+        self.assertNotIn("Print / PDF", html)
 
         # Zero internal dev jargon
         for banned in ("SSRF-GUARDED", "Qwen2.5-3B", "deterministic", "UNGROUNDED STRIPPED"):
