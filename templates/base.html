@@ -81,6 +81,7 @@
             <a href="/watcher" style="text-decoration:underline;">URL Watcher</a>
             <a href="/methodology" style="text-decoration:underline;">Methodology</a>
             <a href="/rss.xml" style="text-decoration:underline;">RSS</a>
+            <a href="https://extrovertnerd.ravichauhanbhai26.workers.dev" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">ExtrovertNerd &nearr;</a>
         </span>
     </div>
 </footer>
@@ -196,5 +197,8 @@
     })();
 </script>
 {% block extra_js %}{% endblock %}
+{% if cf_analytics_token %}
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "{{ cf_analytics_token }}"}'></script>
+{% endif %}
 </body>
 </html>

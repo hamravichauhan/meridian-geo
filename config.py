@@ -24,6 +24,9 @@ LLM_MODEL_REPO = os.getenv("MERIDIAN_LLM_REPO", "Qwen/Qwen2.5-3B-Instruct-GGUF")
 LLM_MODEL_FILE = os.getenv("MERIDIAN_LLM_FILE", "qwen2.5-3b-instruct-q4_k_m.gguf")
 LLM_ENABLED = os.getenv("MERIDIAN_LLM_ENABLED", "false").lower() == "true"
 
+# Free, cookie-free Cloudflare Web Analytics beacon token (disabled automatically in tests)
+CF_ANALYTICS_TOKEN = os.getenv("CF_ANALYTICS_TOKEN", "b88409f6dbed40d4af08195464f0f360").strip()
+
 
 def get_db_path(override: str = "") -> str:
     """Resolves active SQLite path and enforces the loud test-DB isolation guard."""
@@ -194,6 +197,6 @@ RSS_FEEDS: List[Dict[str, object]] = [
     {"name": "Euractiv", "url": "https://www.euractiv.com/feed/", "tier": 2, "region": "EU", "default_pillar": "trade"},
     {"name": "Bruegel Policy", "url": "https://www.bruegel.org/rss.xml", "tier": 2, "region": "EU", "default_pillar": "sanctions"},
     {"name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml", "tier": 2, "region": "MENA", "default_pillar": "energy"},
-    {"name": "Arab News", "url": "https://www.arabnews.com/rss.xml", "tier": 2, "region": "MENA", "default_pillar": "energy"},
+    {"name": "Middle East Eye", "url": "https://www.middleeasteye.net/rss", "tier": 2, "region": "MENA", "default_pillar": "defense"},
     {"name": "Africanews", "url": "https://www.africanews.com/feed/rss", "tier": 2, "region": "AFRICA", "default_pillar": "defense"},
 ]
