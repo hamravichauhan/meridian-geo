@@ -33,7 +33,7 @@
 
 <article>
     <!-- ================= ALWAYS VISIBLE: CLEAN 30-SECOND OPENING ================= -->
-    <header style="padding-bottom:22px; margin-bottom:22px; border-bottom:1px solid var(--line);">
+    <header class="brief-masthead-rule">
         <div class="mono muted" style="font-size:11.5px; margin-bottom:10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
             <span class="accent-text" style="font-weight:700;">{{ dossier.pillar_label | upper }}</span>
             <span>&middot;</span>
@@ -46,7 +46,7 @@
             {% if dossier.tier1_count %}<span>&middot;</span><span>{{ dossier.tier1_count }} official release{% if dossier.tier1_count != 1 %}s{% endif %}</span>{% endif %}
         </div>
 
-        <h1 style="font-size:clamp(1.65rem, 2.8vw, 2.25rem); line-height:1.2; margin:0 0 16px; max-width:26ch;">{{ dossier.title }}</h1>
+        <h1 class="editorial-h1" style="margin:0 0 18px; max-width:24ch;">{{ dossier.title }}</h1>
 
         <!-- Streamlined Action Row: Country Pivots + 2 Primary Actions + More Menu -->
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
@@ -95,9 +95,9 @@
     <!-- ONE CENTERPIECE VISUAL ABOVE THE TABS (Lead Chart OR Mini-Map — Never Stacked Overload) -->
     {% if charts %}
     {% set hero_ch = charts[0] %}
-    <section class="card" style="margin-bottom:10px; padding:22px;" aria-label="Primary official data chart">
+    <section class="data-frame" style="margin-bottom:10px;" aria-label="Primary official data chart">
         <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:4px;">
-            <h2 style="font-size:18px; margin:0;">{{ hero_ch.title }}</h2>
+            <h2 class="editorial-h3" style="margin:0;">{{ hero_ch.title }}</h2>
             <span class="mono muted" style="font-size:11.5px;">{{ hero_ch.dataset_name }}</span>
         </div>
         {% if hero_ch.subtitle %}<p class="muted" style="font-size:14px; margin:0 0 10px;">{{ hero_ch.subtitle }}</p>{% endif %}
@@ -616,24 +616,24 @@
 
     <!-- ================= ALWAYS VISIBLE BOTTOM: ZERO DEAD ENDS ================= -->
     {% if connected_stories %}
-    <section style="margin-top:42px; padding-top:28px; border-top:1px solid var(--line);" aria-label="Keep reading connected stories">
-        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
-            <h2 style="font-size:var(--text-xl); margin:0;">Keep Reading &mdash; Connected Stories</h2>
+    <section style="margin-top:46px; padding-top:26px; border-top:2px solid var(--ink);" aria-label="Keep reading connected stories">
+        <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+            <h2 class="editorial-h3" style="font-size:var(--text-xl); margin:0;">Keep Reading &mdash; Connected Stories</h2>
             <a href="/" class="mono accent-text" style="font-size:12px; text-decoration:underline;">All Top News &rarr;</a>
         </div>
-        <div class="brief-grid">
+        <div class="broadsheet-grid">
             {% for rel in connected_stories %}
-            <article class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px; padding:20px;">
+            <article class="broadsheet-story">
                 <div>
                     <div class="mono muted" style="font-size:11px; margin-bottom:6px; display:flex; justify-content:space-between; gap:6px;">
                         <span>{{ rel.shared_reason }}</span>
                         <span>Impact {{ rel.impact_score }}</span>
                     </div>
-                    <h3 style="font-size:16.5px; line-height:1.35; margin:0 0 6px;">
+                    <h3 class="editorial-h3" style="margin:0 0 6px;">
                         <a href="/brief/{{ rel.slug }}" class="card-headline-link">{{ rel.title }}</a>
                     </h3>
                 </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid var(--line);">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
                     <span class="mono muted" style="font-size:11px;">{{ rel.event_date }} &middot; {{ rel.source_count }} source{% if rel.source_count != 1 %}s{% endif %}</span>
                     <a href="/brief/{{ rel.slug }}" class="mono accent-text" style="font-size:12px; font-weight:600;">Read &rarr;</a>
                 </div>

@@ -26,9 +26,9 @@
     </div>
 </section>
 
-<section style="display:flex; flex-direction:column; gap:18px; margin-bottom:36px;" aria-label="Top 5 daily briefs">
+<section style="display:flex; flex-direction:column; margin-bottom:36px;" aria-label="Top 5 daily briefs">
     {% for it in digest["items"] %}
-    <article class="card daily-item {% if it.impact_score >= 60 %}daily-item-high{% endif %}">
+    <article class="daily-broadsheet-item">
         <div class="daily-num-col">
             <span class="daily-num">{{ "%02d" | format(loop.index) }}</span>
             <div class="mono muted" style="font-size:10.5px; margin-top:4px;">IMPACT</div>
@@ -46,7 +46,7 @@
                 </div>
             </div>
 
-            <h2 style="font-size:clamp(1.18rem, 2vw, 1.4rem); margin:0 0 10px; line-height:1.28; letter-spacing:-0.015em;">
+            <h2 class="editorial-h2" style="font-size:clamp(1.28rem, 2.2vw, 1.62rem); margin:0 0 10px; line-height:1.22;">
                 <a href="/brief/{{ it.slug }}" class="card-headline-link">{{ it.title }}</a>
             </h2>
 

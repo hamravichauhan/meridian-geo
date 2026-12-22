@@ -499,6 +499,9 @@ def home_page(
         finally:
             conn.close()
 
+    from datetime import datetime, timezone
+
+    edition_date = datetime.now(timezone.utc).strftime("%A, %B %d, %Y").upper()
     focus_label = dict(_FOCUS_PRESETS).get(active_focus, "Global")
     if active_focus or active_region or active_pillar or q.strip():
         live_wire = [
@@ -524,6 +527,7 @@ def home_page(
             "active_region": active_region,
             "active_focus": active_focus,
             "active_sort": active_sort,
+            "edition_date": edition_date,
             "focus_label": focus_label,
             "focus_presets": _FOCUS_PRESETS,
             "q": q.strip(),

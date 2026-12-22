@@ -1299,3 +1299,117 @@ input, select, textarea {
   .calm-live-strip { flex-direction: column; align-items: flex-start; gap: 6px; }
   .calm-latest-title { max-width: 240px; }
 }
+
+/* ==========================================================================
+   Phase 20: Broadsheet Editorial Look & Feel (FT / Economist / Semafor)
+   Editorial Serif Headlines + Open Paper Hairlines + Crisp Framed Data
+   ========================================================================== */
+
+/* Authoritative serif strictly on brand wordmark & article/section headlines */
+.brand-text {
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+h1, .editorial-h1, .editorial-h2, .editorial-h3 {
+  font-family: var(--font-serif, Georgia, serif);
+  font-optical-sizing: auto;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+.editorial-h1 {
+  font-size: clamp(1.95rem, 3.2vw, 2.65rem);
+  line-height: 1.14;
+}
+.editorial-h2 {
+  font-size: clamp(1.5rem, 2.5vw, 2.05rem);
+  line-height: 1.18;
+}
+.editorial-h3 {
+  font-size: clamp(1.18rem, 1.5vw, 1.32rem);
+  line-height: 1.28;
+}
+
+/* Broadsheet Edition Dateline */
+.edition-dateline {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 22px;
+  border-bottom: 2px solid var(--ink);
+}
+
+/* Open Broadsheet Lead Story (Sits directly on warm paper — lets Data Chart card pop!) */
+.broadsheet-lead {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 8px 6px 0;
+}
+
+/* Open Broadsheet 2-Column Feed (Replaces repetitive white boxes around text stories) */
+.broadsheet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 36px;
+  row-gap: 0;
+}
+.broadsheet-story {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+.broadsheet-story:nth-child(1),
+.broadsheet-story:nth-child(2) {
+  border-top: none;
+  padding-top: 6px;
+}
+
+/* Framed Data Accent (Charts, Calculators, Maps stay in crisp white cards so data pops) */
+.data-frame {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--ink);
+  padding: 22px 24px;
+}
+
+/* Double-hairline editorial header rule on Brief pages */
+.brief-masthead-rule {
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 22px;
+  margin-bottom: 26px;
+}
+
+/* Open Broadsheet Daily Brief Rows */
+.daily-broadsheet-item {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 20px;
+  padding: 24px 0;
+  border-top: 1px solid var(--line);
+}
+.daily-broadsheet-item:first-child {
+  border-top: 2px solid var(--ink);
+}
+
+@media (max-width: 780px) {
+  .broadsheet-grid {
+    grid-template-columns: 1fr;
+    column-gap: 0;
+  }
+  .broadsheet-story:nth-child(2) {
+    border-top: 1px solid var(--line);
+    padding-top: 22px;
+  }
+  .daily-broadsheet-item {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
