@@ -413,6 +413,7 @@ def synthesize_dossier(
     *,
     db_path: str = "",
     runtime: Optional[LocalLLMRuntime] = None,
+    allow_zerogpu: bool = True,
 ) -> Dict[str, Any]:
     """
     Synthesizes a dossier using Qwen2.5-3B (if loaded) or deterministic fallback,
@@ -452,7 +453,7 @@ def synthesize_dossier(
         if isinstance(llm_out, dict):
             candidate = llm_out
             mode = "qwen2.5-3b"
-    else:
+    elif allow_zerogpu:
         # Try ZeroGPU Qwen2.5-3B-Instruct for high-impact briefs on HF ZeroGPU Spaces
         try:
             import ai_analyst

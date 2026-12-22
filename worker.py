@@ -35,6 +35,7 @@ class MeridianWorker:
         self._lock = threading.Lock()
         self._last_cycle_at: str = ""
         self._last_cycle_stats: Dict[str, Any] = {}
+        self._last_backup_status: Dict[str, Any] = {}
         self._last_error: str = ""
         self._cycles_completed: int = 0
 
@@ -64,6 +65,7 @@ class MeridianWorker:
                 "cycles_completed": self._cycles_completed,
                 "last_cycle_at": self._last_cycle_at,
                 "last_cycle_stats": dict(self._last_cycle_stats),
+                "last_backup": dict(self._last_backup_status),
                 "last_error": self._last_error,
                 "llm": self.runtime.status(),
             }
@@ -130,6 +132,9 @@ class MeridianWorker:
                         pass
 
         # Pass 2 (Deep): Synthesize, cross-verify, and run full-text Deep Intelligence Reports
+        # On Cycle 1 (boot), keep ZeroGPU off in the background loop so Cycle 1 finishes in <35s
+        # and immediately persists meridian.db to HF Vault + seeds default watches.
+        allow_bg_llm = self._cycles_completed >= 1
         stats["cross_verified"] = 0
         stats["deep_analyzed"] = 0
         for row in d_rows:
@@ -144,7 +149,9 @@ class MeridianWorker:
                         stats["cross_verified"] += 1
                 except Exception:
                     pass
-            s_res = synthesizer.synthesize_dossier(did, db_path=self.db_path, runtime=self.runtime)
+            s_res = synthesizer.synthesize_dossier(
+                did, db_path=self.db_path, runtime=self.runtime, allow_zerogpu=allow_bg_llm
+            )
             if s_res.get("status") == "ok":
                 stats["synthesized"] += 1
             if not skip_harvest and imp >= 55 and stats["deep_analyzed"] < 4:
@@ -154,7 +161,7 @@ class MeridianWorker:
                         da_res = deep_analysis.generate_deep_analysis(
                             did,
                             fetch_full_text=True,
-                            allow_llm=True,
+                            allow_llm=allow_bg_llm,
                             db_path=self.db_path,
                         )
                         if da_res.get("status") == "ok":
@@ -183,19 +190,22 @@ class MeridianWorker:
         except Exception:
             pass
 
-        # Optional Phase 5 HF Dataset backup hook (no-ops when unset or testing)
+        # Phase 5 HF Dataset backup hook (no-ops when unset or testing; records non-sensitive status)
+        backup_res: Dict[str, Any] = {}
         try:
             import os as _os
             import hf_sync
             if _os.getenv("MERIDIAN_TESTING", "").strip() != "1":
-                hf_sync.backup_db_to_hf(db_path=self.db_path)
-        except Exception:
-            pass
+                backup_res = hf_sync.backup_db_to_hf(db_path=self.db_path)
+        except Exception as b_err:
+            backup_res = {"status": "error", "reason": str(b_err)[:180]}
 
         with self._lock:
             self._cycles_completed += 1
             self._last_cycle_at = utc_now_iso()
             self._last_cycle_stats = stats
+            if backup_res:
+                self._last_backup_status = backup_res
             self._last_error = ""
         return stats
 
