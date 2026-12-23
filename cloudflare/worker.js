@@ -26,6 +26,7 @@ const WAF_ATTACK_PATTERNS = [
 
 const ALLOW_BOTS = [
   "googlebot", "google-inspectiontool", "google-site-verification", "googleother",
+  "apis-google", "feedfetcher-google", "google-read-aloud", "storebot-google", "adsbot-google",
   "bingbot", "duckduckbot", "applebot",
   "whatsapp", "telegrambot", "twitterbot", "linkedinbot",
   "slackbot", "discordbot", "facebookexternalhit",
@@ -76,6 +77,7 @@ function isSpoofedBrowserRequest(request, ua, cleanPath) {
     cleanPath.startsWith("/og/") ||
     cleanPath === "/robots.txt" ||
     cleanPath === "/sitemap.xml" ||
+    cleanPath === "/sitemap-v2.xml" ||
     cleanPath === "/favicon.ico"
   ) {
     return false;
@@ -152,6 +154,7 @@ function cacheTtlForPath(pathname) {
   if (pathname === "/compare" || pathname.startsWith("/compare/")) return 600;
   if (
     pathname === "/sitemap.xml" ||
+    pathname === "/sitemap-v2.xml" ||
     pathname === "/robots.txt" ||
     pathname === "/rss.xml" ||
     pathname === "/daily.xml" ||
@@ -315,8 +318,14 @@ export default {
       });
     }
 
+    const isPublicSeo =
+      cleanPath === "/robots.txt" ||
+      cleanPath === "/sitemap.xml" ||
+      cleanPath === "/sitemap-v2.xml" ||
+      cleanPath === "/googlef2c100309c10b322.html";
+
     // Layer 1: Block known scrapers AND spoofed Chrome/Safari/Firefox headers missing Accept-Language
-    if (!isHealth && (isBlockedScraper(ua) || isSpoofedBrowserRequest(request, ua, cleanPath))) {
+    if (!isHealth && !isPublicSeo && (isBlockedScraper(ua) || isSpoofedBrowserRequest(request, ua, cleanPath))) {
       return new Response("Automated scraping is not permitted.", {
         status: 403,
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
@@ -389,7 +398,8 @@ export default {
     }
 
     const originBase = (env && env.MERIDIAN_ORIGIN ? String(env.MERIDIAN_ORIGIN) : DEFAULT_ORIGIN).replace(/\/+$/, "");
-    const originUrl = new URL(cleanPath + edgeUrl.search, originBase);
+    const originPath = cleanPath === "/sitemap-v2.xml" ? "/sitemap.xml" : cleanPath;
+    const originUrl = new URL(originPath + edgeUrl.search, originBase);
 
     const ttl = method === "GET" || method === "HEAD" ? cacheTtlForPath(cleanPath) : 0;
     const isCacheable = ttl > 0 && !request.headers.has("Authorization");

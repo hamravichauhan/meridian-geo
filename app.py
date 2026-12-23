@@ -186,6 +186,11 @@ _ALLOW_BOT_SUBSTRS = (
     "google-inspectiontool",
     "google-site-verification",
     "googleother",
+    "apis-google",
+    "feedfetcher-google",
+    "google-read-aloud",
+    "storebot-google",
+    "adsbot-google",
     "bingbot",
     "duckduckbot",
     "applebot",
@@ -358,8 +363,9 @@ async def security_headers_middleware(request: Request, call_next):
         except ValueError:
             return PlainTextResponse("Invalid content-length", status_code=400)
 
+    is_public_seo = path in ("/robots.txt", "/sitemap.xml", "/sitemap-v2.xml", "/googlef2c100309c10b322.html")
     ua = request.headers.get("user-agent") or ""
-    if not is_health and is_blocked_scraper_ua(ua):
+    if not is_health and not is_public_seo and is_blocked_scraper_ua(ua):
         return PlainTextResponse("Automated scraping is not permitted.", status_code=403)
 
     # Same-origin API harvest guard + per-IP rate limit on origin too (blocks HF-origin bypass)
@@ -1614,6 +1620,7 @@ def robots_txt(request: Request):
 
 
 @app.get("/sitemap.xml")
+@app.get("/sitemap-v2.xml")
 def sitemap_xml(request: Request):
     base = _public_base_url(request)
     urls = [
