@@ -1,15 +1,28 @@
 /**
- * Meridian — Cloudflare Edge Security Shield, Anti-Scraping Firewall & True SWR Cache Worker
- * Protects origin from AI/bulk scrapers, scanner probes, cross-origin API harvesting,
- * and burst abuse while keeping search engines (Googlebot/Bingbot) and social previews
- * (WhatsApp/Telegram/X/LinkedIn) fast and unblocked.
+ * Meridian — Cloudflare Edge WAF, Anti-Scraping Shield & True SWR Cache Worker
+ * Defense-in-depth at the edge:
+ *   1. Strict HTTP method allowlist (GET/HEAD/POST/OPTIONS), 64KB POST cap, 512B query cap
+ *   2. WAF payload inspection (SQLi, XSS, LFI, JNDI/Log4Shell, scanner probes)
+ *   3. Internal /gradio lockdown on public domain (404)
+ *   4. AI crawler & headless/script scraper firewall (preserving Googlebot & social previews)
+ *   5. Same-origin API anti-harvesting guard + dual per-IP burst limits (60/min read, 12/min POST)
+ *   6. Origin fingerprint stripping + HSTS + Permissions-Policy + True SWR Edge Caching
  */
 
 const DEFAULT_ORIGIN = "https://ravi486chauhan-extrovertnerd-geo.hf.space";
+const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "OPTIONS"]);
+const MAX_POST_BYTES = 65536;
+const MAX_QUERY_LEN = 512;
 
 const PROBE_PARTS = [
   "/.env", "/.git", "/.aws", "/wp-admin", "/wp-login", "/wp-content",
   "/xmlrpc.php", "/phpmyadmin", "/config.php", "/cgi-bin/", "..", "%2e%2e",
+];
+
+const WAF_ATTACK_PATTERNS = [
+  "<script", "%3cscript", "javascript:", "union select", "union%20select",
+  "information_schema", "sleep(", "benchmark(", "/etc/passwd", "cmd.exe",
+  "${jndi:", "base64_decode(", "../", "..\\",
 ];
 
 const ALLOW_BOTS = [
@@ -27,18 +40,17 @@ const BLOCK_SCRAPERS = [
   "wget/", "libwww-perl", "ahrefsbot", "semrushbot", "mj12bot", "dotbot", "dataforseobot",
 ];
 
-// Lightweight per-isolate sliding-window burst limiter (90 req / 60s per IP)
 const IP_WINDOWS = new Map();
 
-function checkEdgeRateLimit(ip, maxPerMin = 90) {
-  if (!ip) return true;
+function checkEdgeRateLimit(bucketKey, maxPerMin) {
+  if (!bucketKey) return true;
   const now = Date.now();
   const cutoff = now - 60000;
-  let arr = IP_WINDOWS.get(ip);
+  let arr = IP_WINDOWS.get(bucketKey);
   if (!arr) {
-    if (IP_WINDOWS.size > 5000) IP_WINDOWS.clear();
+    if (IP_WINDOWS.size > 6000) IP_WINDOWS.clear();
     arr = [];
-    IP_WINDOWS.set(ip, arr);
+    IP_WINDOWS.set(bucketKey, arr);
   }
   while (arr.length && arr[0] < cutoff) arr.shift();
   if (arr.length >= maxPerMin) return false;
@@ -51,7 +63,7 @@ function isAllowedSearchOrSocialBot(ua) {
 }
 
 function isBlockedScraper(ua) {
-  if (!ua) return true; // Reject completely empty User-Agent scrapers at edge
+  if (!ua) return true;
   if (isAllowedSearchOrSocialBot(ua)) return false;
   return BLOCK_SCRAPERS.some((b) => ua.includes(b));
 }
@@ -59,6 +71,11 @@ function isBlockedScraper(ua) {
 function isVulnerabilityProbe(pathname) {
   const p = pathname.toLowerCase();
   return PROBE_PARTS.some((part) => p.includes(part));
+}
+
+function isWafAttack(pathname, search) {
+  const blob = (pathname + search).toLowerCase();
+  return WAF_ATTACK_PATTERNS.some((pat) => blob.includes(pat));
 }
 
 function cacheTtlForPath(pathname) {
@@ -76,7 +93,6 @@ function cacheTtlForPath(pathname) {
   if (
     pathname === "/health" ||
     pathname === "/api/v1/health" ||
-    pathname.startsWith("/gradio") ||
     pathname.startsWith("/api/v1/watcher")
   ) {
     return 0;
@@ -115,14 +131,12 @@ function rewriteResponseHeaders(origResp, originHost, edgeUrl, cacheStatus, ttl)
       }
     } catch (_) {}
   }
-  // Strip origin fingerprinting & HF canonical headers
   headers.delete("Link");
   headers.delete("x-proxied-replica");
   headers.delete("x-proxied-path");
   headers.delete("x-request-id");
   headers.delete("access-control-expose-headers");
 
-  // Hardened edge security headers
   headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -164,15 +178,37 @@ async function fetchAndStore(originUrl, init, cache, cacheKey, originHost, edgeU
 
 export default {
   async fetch(request, env, ctx) {
+    const method = request.method.toUpperCase();
+    if (!ALLOWED_METHODS.has(method)) {
+      return new Response("Method not allowed", { status: 405, headers: { "Cache-Control": "no-store" } });
+    }
+
     const edgeUrl = new URL(request.url);
     const cleanPath = edgeUrl.pathname.replace(/^\/+/, "/");
 
-    // 0A. Instant vulnerability scanner rejection (zero origin load)
-    if (isVulnerabilityProbe(cleanPath)) {
+    if (edgeUrl.search.length > MAX_QUERY_LEN) {
+      return new Response("Query string too long", { status: 414, headers: { "Cache-Control": "no-store" } });
+    }
+
+    // 0A. Lockdown internal Gradio admin mount & vulnerability probes on public edge
+    if (cleanPath === "/gradio" || cleanPath.startsWith("/gradio/") || isVulnerabilityProbe(cleanPath)) {
       return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
     }
 
-    // 0B. Google Search Console verification file
+    // 0B. WAF payload inspection (SQLi, XSS, LFI, Log4Shell)
+    if (isWafAttack(cleanPath, edgeUrl.search)) {
+      return new Response("Blocked by security policy.", { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
+
+    // 0C. POST payload size limit (64KB DoS protection)
+    if (method === "POST") {
+      const cl = parseInt(request.headers.get("content-length") || "0", 10);
+      if (cl > MAX_POST_BYTES) {
+        return new Response("Payload too large", { status: 413, headers: { "Cache-Control": "no-store" } });
+      }
+    }
+
+    // 0D. Google Search Console verification file
     if (cleanPath === "/googlef2c100309c10b322.html") {
       return new Response("google-site-verification: googlef2c100309c10b322.html", {
         status: 200,
@@ -183,7 +219,7 @@ export default {
     const ua = (request.headers.get("user-agent") || "").trim().toLowerCase();
     const isHealth = cleanPath === "/health" || cleanPath === "/api/v1/health";
 
-    // 0C. Block AI training crawlers, headless browsers, and script scrapers (keep Googlebot & social previews open)
+    // 0E. Block AI training crawlers, headless browsers, and script scrapers
     if (!isHealth && isBlockedScraper(ua)) {
       return new Response("Automated scraping is not permitted.", {
         status: 403,
@@ -191,7 +227,7 @@ export default {
       });
     }
 
-    // 0D. Same-origin anti-harvesting guard on internal JSON APIs (browser UI works seamlessly; external scripts blocked)
+    // 0F. Same-origin anti-harvesting guard on internal JSON APIs
     if (
       cleanPath.startsWith("/api/v1/") &&
       !isHealth &&
@@ -208,19 +244,26 @@ export default {
       }
     }
 
-    // 0E. Edge per-IP burst rate limiter (skip verified search engines)
+    // 0G. Dual per-IP edge rate limits (60/min general, 12/min POST mutations)
     const clientIp = request.headers.get("CF-Connecting-IP") || "";
-    if (!isHealth && !isAllowedSearchOrSocialBot(ua) && !checkEdgeRateLimit(clientIp, 90)) {
-      return new Response("Too many requests. Please slow down.", {
-        status: 429,
-        headers: { "Retry-After": "60", "Cache-Control": "no-store" },
-      });
+    if (!isHealth && !isAllowedSearchOrSocialBot(ua)) {
+      if (!checkEdgeRateLimit("all:" + clientIp, 60)) {
+        return new Response("Too many requests. Please slow down.", {
+          status: 429,
+          headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+        });
+      }
+      if (method === "POST" && !checkEdgeRateLimit("post:" + clientIp, 12)) {
+        return new Response("Too many submissions. Please wait a minute.", {
+          status: 429,
+          headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+        });
+      }
     }
 
     const originBase = (env && env.MERIDIAN_ORIGIN ? String(env.MERIDIAN_ORIGIN) : DEFAULT_ORIGIN).replace(/\/+$/, "");
     const originUrl = new URL(cleanPath + edgeUrl.search, originBase);
 
-    const method = request.method.toUpperCase();
     const ttl = method === "GET" || method === "HEAD" ? cacheTtlForPath(cleanPath) : 0;
     const isCacheable = ttl > 0 && !request.headers.has("Authorization");
 
@@ -246,7 +289,7 @@ export default {
       }
     }
 
-    // 2. Origin fetch (normalize cacheable HEAD -> GET to populate edge cache)
+    // 2. Origin fetch
     const originMethod = isCacheable && method === "HEAD" ? "GET" : method;
     const init = {
       method: originMethod,

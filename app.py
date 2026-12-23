@@ -136,6 +136,27 @@ _PROBE_PATH_PARTS = (
     "%2e%2e",
 )
 
+_WAF_ATTACK_PATTERNS = (
+    "<script",
+    "%3cscript",
+    "javascript:",
+    "union select",
+    "union%20select",
+    "information_schema",
+    "sleep(",
+    "benchmark(",
+    "/etc/passwd",
+    "cmd.exe",
+    "${jndi:",
+    "base64_decode(",
+    "../",
+    "..\\",
+)
+
+_ALLOWED_METHODS = frozenset({"GET", "HEAD", "POST", "OPTIONS"})
+_MAX_POST_BYTES = 65536
+_MAX_QUERY_LEN = 512
+
 _ALLOW_BOT_SUBSTRS = (
     "googlebot",
     "google-inspectiontool",
@@ -208,6 +229,11 @@ def is_vulnerability_probe_path(path: str) -> bool:
     return any(part in p for part in _PROBE_PATH_PARTS)
 
 
+def is_waf_attack_payload(path: str, query: str) -> bool:
+    blob = f"{path}?{query}".lower()
+    return any(pat in blob for pat in _WAF_ATTACK_PATTERNS)
+
+
 def _check_rate_limit(
     client_ip: str,
     limit_per_hour: int = _cfg.WATCH_POST_RATE_LIMIT_PER_HOUR,
@@ -273,21 +299,53 @@ templates.env.globals["cf_analytics_token"] = (
 # ---------------------------------------------------------------------------
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
+    method = request.method.upper()
+    if method not in _ALLOWED_METHODS:
+        return PlainTextResponse("Method not allowed", status_code=405)
+
     path = request.url.path or "/"
+    query_str = request.url.query or ""
+    if len(query_str) > _MAX_QUERY_LEN:
+        return PlainTextResponse("Query string too long", status_code=414)
+
     if is_vulnerability_probe_path(path):
         return PlainTextResponse("Not found", status_code=404)
+
+    if is_waf_attack_payload(path, query_str):
+        return PlainTextResponse("Blocked by security policy.", status_code=403)
+
+    if method == "POST":
+        cl_raw = request.headers.get("content-length") or ""
+        try:
+            if cl_raw and int(cl_raw) > _MAX_POST_BYTES:
+                return PlainTextResponse("Payload too large", status_code=413)
+        except ValueError:
+            return PlainTextResponse("Invalid content-length", status_code=400)
 
     is_health = path in ("/health", "/api/v1/health")
     ua = request.headers.get("user-agent") or ""
     if not is_health and is_blocked_scraper_ua(ua):
         return PlainTextResponse("Automated scraping is not permitted.", status_code=403)
 
-    # Sliding-window API anti-harvesting rate limit (60 req/min per client IP in production)
-    if (
-        path.startswith("/api/v1/")
-        and not is_health
-        and os.getenv("MERIDIAN_TESTING", "").strip() != "1"
-    ):
+    is_testing = os.getenv("MERIDIAN_TESTING", "").strip() == "1"
+    # Same-origin API harvest guard + per-IP rate limit on origin too (blocks HF-origin bypass)
+    if path.startswith("/api/v1/") and not is_health and not is_testing:
+        if not path.startswith("/api/v1/charts/"):
+            fetch_site = (request.headers.get("sec-fetch-site") or "").lower()
+            referer = request.headers.get("referer") or ""
+            pub_base = _public_base_url(request)
+            req_base = str(request.base_url).rstrip("/")
+            same_ref = (
+                referer.startswith(pub_base + "/")
+                or referer == pub_base
+                or referer.startswith(req_base + "/")
+                or referer == req_base
+            )
+            if fetch_site != "same-origin" and not same_ref:
+                return JSONResponse(
+                    {"detail": "Direct API harvesting is not permitted."},
+                    status_code=403,
+                )
         cip = _real_client_ip(request)
         if not _check_rate_limit(f"api60:{cip}", limit_per_hour=60, window_sec=60.0):
             return JSONResponse(
@@ -321,6 +379,11 @@ async def security_headers_middleware(request: Request, call_next):
     response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
     if not is_embed:
         response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    # Prevent search engines from indexing raw HF Space origin if accessed directly
+    raw_host = (request.headers.get("host") or "").lower()
+    fwd_host = (request.headers.get("x-forwarded-host") or "").lower()
+    if raw_host.endswith(".hf.space") and not fwd_host:
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
     if (request.headers.get("x-forwarded-proto") or request.url.scheme) == "https":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if not is_embed and not in_hf_space:
@@ -1564,25 +1627,25 @@ def api_story_arcs(min_chapters: int = Query(default=2, ge=1, le=10), limit: int
 
 @app.get("/rss.xml")
 def rss_feed(request: Request):
-    base = str(request.base_url).rstrip("/")
-    items = _load_dossiers_list(limit=25)
+    base = _public_base_url(request)
+    items = _load_dossiers_list(limit=10)
     parts = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<rss version="2.0"><channel>',
         "<title>Meridian — Geopolitical Intelligence &amp; Data Briefs</title>",
         f"<link>{_html.escape(base)}</link>",
-        "<description>Auditable geopolitical intelligence briefs backed by official API datasets and Number/Quote Lock.</description>",
+        "<description>Headline index of Meridian geopolitical intelligence briefs.</description>",
     ]
     for d in items:
         link = f"{base}/brief/{d['slug']}"
-        desc = " ".join(d.get("bullets") or [])[:400]
+        teaser = (" ".join(d.get("bullets") or [])[:120].rstrip(" ,.;") + "... Read full brief & live charts on Meridian.")
         parts.append(
             "<item>"
             f"<title>{_html.escape(d['title'])}</title>"
             f"<link>{_html.escape(link)}</link>"
             f"<guid>{_html.escape(link)}</guid>"
             f"<category>{_html.escape(d['pillar'])}</category>"
-            f"<description>{_html.escape(desc)}</description>"
+            f"<description>{_html.escape(teaser)}</description>"
             "</item>"
         )
     parts.append("</channel></rss>")
@@ -1591,8 +1654,8 @@ def rss_feed(request: Request):
 
 @app.get("/feed.json")
 def json_feed(request: Request):
-    base = str(request.base_url).rstrip("/")
-    items = _load_dossiers_list(limit=25)
+    base = _public_base_url(request)
+    items = _load_dossiers_list(limit=10)
     return JSONResponse(
         {
             "version": "https://jsonfeed.org/version/1.1",
@@ -1604,7 +1667,7 @@ def json_feed(request: Request):
                     "id": f"{base}/brief/{d['slug']}",
                     "url": f"{base}/brief/{d['slug']}",
                     "title": d["title"],
-                    "summary": " ".join(d.get("bullets") or [])[:400],
+                    "summary": (" ".join(d.get("bullets") or [])[:120].rstrip(" ,.;") + "..."),
                     "date_published": d["event_date"],
                     "tags": [d["pillar"], d["region"]] + list(d.get("countries") or []),
                 }
