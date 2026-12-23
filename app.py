@@ -116,15 +116,105 @@ def _bg_enrich_dossier(dossier_id: int, needs_facts: bool, needs_deep: bool) -> 
             _AUTO_ENRICH_INFLIGHT.discard(dossier_id)
 
 # ---------------------------------------------------------------------------
-# Sliding-Window Rate Limiter for Public POST Endpoints
+# Sliding-Window Rate Limiter & Anti-Scraping Shield
 # ---------------------------------------------------------------------------
 _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
 
+_PROBE_PATH_PARTS = (
+    "/.env",
+    "/.git",
+    "/.aws",
+    "/wp-admin",
+    "/wp-login",
+    "/wp-content",
+    "/xmlrpc.php",
+    "/phpmyadmin",
+    "/config.php",
+    "/cgi-bin/",
+    "..",
+    "%2e%2e",
+)
 
-def _check_rate_limit(client_ip: str, limit_per_hour: int = _cfg.WATCH_POST_RATE_LIMIT_PER_HOUR) -> bool:
+_ALLOW_BOT_SUBSTRS = (
+    "googlebot",
+    "google-inspectiontool",
+    "google-site-verification",
+    "googleother",
+    "bingbot",
+    "duckduckbot",
+    "applebot",
+    "whatsapp",
+    "telegrambot",
+    "twitterbot",
+    "linkedinbot",
+    "slackbot",
+    "discordbot",
+    "facebookexternalhit",
+)
+
+_BLOCK_SCRAPER_SUBSTRS = (
+    "gptbot",
+    "chatgpt-user",
+    "ccbot",
+    "bytespider",
+    "claudebot",
+    "anthropic-ai",
+    "perplexitybot",
+    "amazonbot",
+    "meta-externalagent",
+    "google-extended",
+    "scrapy",
+    "headlesschrome",
+    "phantomjs",
+    "selenium",
+    "playwright",
+    "puppeteer",
+    "python-requests",
+    "python-urllib",
+    "aiohttp",
+    "go-http-client",
+    "wget/",
+    "libwww-perl",
+    "ahrefsbot",
+    "semrushbot",
+    "mj12bot",
+    "dotbot",
+    "dataforseobot",
+)
+
+
+def _real_client_ip(request: Request) -> str:
+    real_ip = (request.headers.get("x-real-ip") or "").strip()
+    if real_ip:
+        return real_ip[:64]
+    xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if xff:
+        return xff[:64]
+    return request.client.host if request.client else "unknown"
+
+
+def is_blocked_scraper_ua(user_agent: str) -> bool:
+    ua = str(user_agent or "").strip().lower()
+    if not ua:
+        return False
+    if any(ok in ua for ok in _ALLOW_BOT_SUBSTRS):
+        return False
+    return any(bad in ua for bad in _BLOCK_SCRAPER_SUBSTRS)
+
+
+def is_vulnerability_probe_path(path: str) -> bool:
+    p = str(path or "").lower()
+    return any(part in p for part in _PROBE_PATH_PARTS)
+
+
+def _check_rate_limit(
+    client_ip: str,
+    limit_per_hour: int = _cfg.WATCH_POST_RATE_LIMIT_PER_HOUR,
+    window_sec: float = 3600.0,
+) -> bool:
     now = time.monotonic()
-    cutoff = now - 3600.0
+    cutoff = now - window_sec
     with _RATE_LOCK:
         dq = _RATE_BUCKETS[client_ip]
         while dq and dq[0] < cutoff:
@@ -183,8 +273,31 @@ templates.env.globals["cf_analytics_token"] = (
 # ---------------------------------------------------------------------------
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
+    path = request.url.path or "/"
+    if is_vulnerability_probe_path(path):
+        return PlainTextResponse("Not found", status_code=404)
+
+    is_health = path in ("/health", "/api/v1/health")
+    ua = request.headers.get("user-agent") or ""
+    if not is_health and is_blocked_scraper_ua(ua):
+        return PlainTextResponse("Automated scraping is not permitted.", status_code=403)
+
+    # Sliding-window API anti-harvesting rate limit (60 req/min per client IP in production)
+    if (
+        path.startswith("/api/v1/")
+        and not is_health
+        and os.getenv("MERIDIAN_TESTING", "").strip() != "1"
+    ):
+        cip = _real_client_ip(request)
+        if not _check_rate_limit(f"api60:{cip}", limit_per_hour=60, window_sec=60.0):
+            return JSONResponse(
+                {"detail": "Rate limit exceeded. Please slow down."},
+                status_code=429,
+                headers={"Retry-After": "60"},
+            )
+
     response = await call_next(request)
-    is_embed = request.url.path.startswith("/embed/")
+    is_embed = path.startswith("/embed/")
     in_hf_space = bool((os.getenv("SPACE_ID") or "").strip())
     if is_embed:
         frame_anc = "*"
@@ -204,9 +317,15 @@ async def security_headers_middleware(request: Request, call_next):
     response.headers["Content-Security-Policy"] = csp
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+    if not is_embed:
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    if (request.headers.get("x-forwarded-proto") or request.url.scheme) == "https":
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if not is_embed and not in_hf_space:
         response.headers["X-Frame-Options"] = "DENY"
-    if request.url.path.startswith("/static/") and response.status_code == 200:
+    if path.startswith("/static/") and response.status_code == 200:
         response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     return response
 
@@ -1048,13 +1167,13 @@ def health_endpoint():
 
 
 @app.get("/api/v1/dossiers")
-def api_list_dossiers(pillar: str = Query(default=""), q: str = Query(default=""), limit: int = Query(default=20, ge=1, le=100)):
+def api_list_dossiers(pillar: str = Query(default=""), q: str = Query(default=""), limit: int = Query(default=15, ge=1, le=25)):
     return {"dossiers": _load_dossiers_list(pillar=pillar, q=q, limit=limit)}
 
 
 @app.post("/api/v1/dossiers/{slug}/ask")
 async def api_ask_dossier_ai(request: Request, slug: str):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _real_client_ip(request)
     if not _check_rate_limit(f"ai:{client_ip}", limit_per_hour=30):
         raise HTTPException(status_code=429, detail="AI Analyst rate limit exceeded. Please wait briefly.")
 
@@ -1362,7 +1481,33 @@ def google_site_verification():
 @app.get("/robots.txt")
 def robots_txt(request: Request):
     base = _public_base_url(request)
-    body = f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {base}/sitemap.xml\n"
+    ai_blocks = "\n".join(
+        f"User-agent: {bot}\nDisallow: /\n"
+        for bot in (
+            "GPTBot",
+            "ChatGPT-User",
+            "CCBot",
+            "Bytespider",
+            "ClaudeBot",
+            "anthropic-ai",
+            "PerplexityBot",
+            "Amazonbot",
+            "Meta-ExternalAgent",
+            "Google-Extended",
+            "AhrefsBot",
+            "SemrushBot",
+            "DataForSeoBot",
+            "Scrapy",
+        )
+    )
+    body = (
+        f"{ai_blocks}\n"
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /api/\n"
+        "Disallow: /embed/\n"
+        f"Sitemap: {base}/sitemap.xml\n"
+    )
     return Response(content=body, media_type="text/plain; charset=utf-8")
 
 
