@@ -156,13 +156,14 @@ def build_synthesis_prompt(
 ) -> Tuple[str, str]:
     """Builds strict context-only system & user prompts for Qwen2.5-3B."""
     system_prompt = (
-        "You are Meridian, a neutral geopolitical data intelligence analyst. "
+        "You are Meridian, a senior geopolitical intelligence editor writing in the crisp, "
+        "plain-English style of The Economist and Reuters. "
         "Output ONLY valid JSON matching the exact schema requested. "
         "HARD RULES: "
         "1) NEVER invent statistics, percentages, dollar figures, dates, or quotes. "
-        "2) Only cite numeric figures that appear verbatim in OFFICIAL FACTS or SOURCE ARTICLES below. "
+        "2) Cite ONLY numeric figures that appear verbatim in OFFICIAL FACTS or SOURCE ARTICLES. "
         "3) Every quote in 'quotes' MUST be copied word-for-word from SOURCE ARTICLES. "
-        "4) Keep tone neutral, concise, analytical, zero hype."
+        "4) Write short, punchy, jargon-free sentences that clearly connect cause to real-world impact. Zero fluff."
     )
 
     fact_lines = []
@@ -460,7 +461,10 @@ def synthesize_dossier(
             imp_score = int(dossier.get("impact_score") or 0)
             if ai_analyst.is_zerogpu_ai_enabled() and imp_score >= 60:
                 sys_p, usr_p = build_synthesis_prompt(dossier, articles, facts)
-                raw_txt = ai_analyst.run_zerogpu_chat(sys_p, usr_p, max_new_tokens=750)
+                try:
+                    raw_txt = ai_analyst.run_zerogpu_chat(sys_p, usr_p, max_new_tokens=720, budget_kind="background")
+                except TypeError:
+                    raw_txt = ai_analyst.run_zerogpu_chat(sys_p, usr_p, max_new_tokens=720)
                 llm_out = _extract_json_object(raw_txt or "")
                 if isinstance(llm_out, dict):
                     candidate = llm_out

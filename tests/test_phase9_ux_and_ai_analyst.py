@@ -139,6 +139,90 @@ class TestPhase9UXAndAIAnalyst(unittest.TestCase):
         for forbidden in ("SSRF-GUARDED", "GLOBALLY DEDUPLICATED", "/health"):
             self.assertNotIn(forbidden, wt.text)
 
+    def test_04_split_ai_budget_and_worker_ai_upgrade_pass(self):
+        did = self._seed_brief()
+
+        # Verify split daily budget reserves reader capacity after background cap is reached
+        with patch.dict(os.environ, {"MERIDIAN_AI_DAILY_CAP": "5", "MERIDIAN_AI_BG_DAILY_CAP": "2"}):
+            self.assertTrue(ai_analyst._consume_daily_budget(db_path=self.db_path, kind="background", cost=2))
+            # Background is now at its 2/day cap -> blocked
+            self.assertFalse(ai_analyst._consume_daily_budget(db_path=self.db_path, kind="background", cost=1))
+            # Live readers still have reserved calls up to 5/day -> allowed!
+            self.assertTrue(ai_analyst._consume_daily_budget(db_path=self.db_path, kind="reader", cost=1))
+            st = ai_analyst.ai_status(self.db_path)
+            self.assertEqual(st["calls_today"], 3)
+            self.assertEqual(st["daily_cap"], 5)
+            self.assertEqual(st["bg_daily_cap"], 2)
+
+        # Seed a deterministic deep analysis and verify Cycle 2+ upgrades it to Qwen2.5-3B + zerogpu-deep
+        import deep_analysis
+        import worker as worker_mod
+
+        deep_analysis.generate_deep_analysis(did, fetch_full_text=False, allow_llm=False, db_path=self.db_path)
+        before = deep_analysis.load_deep_analysis(did, db_path=self.db_path)
+        self.assertEqual(before["analysis_mode"], "deterministic")
+
+        fake_synth = json.dumps({
+            "brief_bullets": [
+                "India and the United States finalized a semiconductor tariff framework.",
+                "Bilateral goods trade stood at $118.2B in 2024.",
+            ],
+            "confirmed": ["Bilateral trade stood at $118.2B in 2024."],
+            "unverified": [],
+            "quotes": [],
+            "impact_matrix": {
+                "immediate": ["0-30 days: Customs teams align tariff codes."],
+                "medium_term": ["3-12 months: Chip packaging investment adjusts."],
+                "structural": ["1-5 years: Indo-Pacific supply chains deepen."],
+                "watch_triggers": [],
+            },
+        })
+        fake_pass_a = json.dumps({
+            "bottom_line": "India and the US aligned semiconductor tariff rules backed by $118.2B in bilateral trade.",
+            "trigger": "Both governments finalized a framework targeting chip packaging.",
+            "mechanics": "Lower duties ease cross-border semiconductor component flows.",
+            "transmission": [
+                {"stage": "1. Trigger", "detail": "Tariff framework finalized."},
+                {"stage": "2. Channel", "detail": "Customs and chip supply desks adjust."},
+                {"stage": "3. Market/Policy", "detail": "Packaging firms re-price supply chains."},
+                {"stage": "4. Impact", "detail": "Bilateral $118.2B trade corridor strengthens."},
+            ],
+        })
+        fake_pass_b = json.dumps({
+            "winners": ["Indian chip assembly and US equipment exporters gain clearer tariff rules."],
+            "losers": ["Rival higher-tariff supply corridors face stiffer competition."],
+            "scenarios": [
+                {"path": "Baseline Path", "tag": "Most Likely", "summary": "Steady rollout across chip packaging.", "trigger": "Watch: Customs schedule."},
+                {"path": "Escalation Path", "tag": "Tail Risk", "summary": "Disputes slow exemptions.", "trigger": "Watch: WTO filings."},
+                {"path": "Off-Ramp Path", "tag": "De-escalation", "summary": "Broader tech tariff accord.", "trigger": "Watch: Joint summit."},
+            ],
+        })
+
+        wk = worker_mod.MeridianWorker(db_path=self.db_path)
+        wk._cycles_completed = 1  # Simulate Cycle 2+
+        with patch("ai_analyst.is_zerogpu_ai_enabled", return_value=True), \
+             patch("ai_analyst.run_zerogpu_chat", side_effect=[fake_synth, fake_pass_a, fake_pass_b]):
+            res = wk.run_cycle_once(skip_harvest=True, skip_facts=True)
+            self.assertEqual(res.get("ai_upgraded"), 1)
+
+        after_deep = deep_analysis.load_deep_analysis(did, db_path=self.db_path)
+        self.assertEqual(after_deep["analysis_mode"], "zerogpu-deep")
+        conn = db.get_db_connection(self.db_path)
+        try:
+            smode = conn.execute("SELECT synthesis_mode FROM dossiers WHERE id = ?", (did,)).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(smode, "qwen2.5-3b")
+
+        # Verify Cycle 3 does NOT downgrade an already-upgraded qwen2.5-3b brief back to deterministic
+        wk.run_cycle_once(skip_harvest=True, skip_facts=True)
+        conn = db.get_db_connection(self.db_path)
+        try:
+            smode_after = conn.execute("SELECT synthesis_mode FROM dossiers WHERE id = ?", (did,)).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(smode_after, "qwen2.5-3b")
+
 
 if __name__ == "__main__":
     unittest.main()

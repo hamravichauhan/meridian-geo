@@ -1067,7 +1067,11 @@
 
     function renderAnswer(data) {
         var lines = String(data.answer || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-        var html = '<div class="mono muted" style="font-size:11px; margin-bottom:8px;">MERIDIAN ANALYST &middot; VERIFIED AGAINST BRIEF DATA</div>';
+        var isAi = data.model && data.model.indexOf('/') !== -1;
+        var label = isAi
+            ? 'MERIDIAN AI ANALYST &middot; VERIFIED AGAINST BRIEF DATA'
+            : 'MERIDIAN ANALYST &middot; VERIFIED BRIEF SUMMARY';
+        var html = '<div class="mono muted" style="font-size:11px; margin-bottom:8px;">' + label + '</div>';
         lines.forEach(function (ln) {
             if (ln.indexOf('- ') === 0) {
                 html += '<div style="margin:4px 0 4px 10px;">&bull; ' + esc(ln.slice(2)) + '</div>';

@@ -493,7 +493,16 @@ def _global_stats() -> Dict[str, int]:
             a_cnt = int(conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0])
             f_cnt = int(conn.execute("SELECT COUNT(*) FROM dossier_facts").fetchone()[0])
             w_cnt = int(conn.execute("SELECT COUNT(*) FROM watched_urls WHERE active = 1").fetchone()[0])
-            return {"dossiers": d_cnt, "articles": a_cnt, "facts": f_cnt, "watched_urls": w_cnt}
+            ai_d = int(conn.execute("SELECT COUNT(*) FROM dossiers WHERE status = 'active' AND synthesis_mode = 'qwen2.5-3b'").fetchone()[0])
+            ai_deep = int(conn.execute("SELECT COUNT(*) FROM dossier_deep_analysis WHERE analysis_mode = 'zerogpu-deep'").fetchone()[0])
+            return {
+                "dossiers": d_cnt,
+                "articles": a_cnt,
+                "facts": f_cnt,
+                "watched_urls": w_cnt,
+                "ai_synthesized": ai_d,
+                "ai_deep_reports": ai_deep,
+            }
         finally:
             conn.close()
 
@@ -1265,6 +1274,7 @@ def health_endpoint():
         "ram_mb": _process_ram_mb(),
         "feeds_configured": len(_cfg.RSS_FEEDS),
         "database": _global_stats(),
+        "ai": ai_analyst.ai_status(),
         "worker": _WORKER.health_snapshot(),
     }
 

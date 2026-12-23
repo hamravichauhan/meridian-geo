@@ -40,8 +40,13 @@ class MeridianWorker:
         self._cycles_completed: int = 0
 
     def start(self, *, run_loop: bool = True) -> None:
-        """Starts asynchronous LLM loader (if enabled) and background job thread immediately."""
+        """Starts asynchronous LLM loaders (if enabled) and background job thread immediately."""
         self.runtime.start_background_load()
+        try:
+            import ai_analyst
+            ai_analyst.start_background_preload()
+        except Exception:
+            pass
         if not run_loop:
             return
         with self._lock:
@@ -59,6 +64,12 @@ class MeridianWorker:
             t.join(timeout=timeout)
 
     def health_snapshot(self) -> Dict[str, Any]:
+        ai_snap: Dict[str, Any] = {}
+        try:
+            import ai_analyst
+            ai_snap = ai_analyst.ai_status(self.db_path)
+        except Exception:
+            ai_snap = {"enabled": False, "state": "unavailable"}
         with self._lock:
             return {
                 "worker_running": bool(self._thread and self._thread.is_alive()),
@@ -68,6 +79,7 @@ class MeridianWorker:
                 "last_backup": dict(self._last_backup_status),
                 "last_error": self._last_error,
                 "llm": self.runtime.status(),
+                "zerogpu_ai": ai_snap,
             }
 
     def run_cycle_once(
@@ -98,7 +110,7 @@ class MeridianWorker:
         try:
             d_rows = conn.execute(
                 """
-                SELECT d.id, d.impact_score, d.cross_verified_at
+                SELECT d.id, d.impact_score, d.cross_verified_at, COALESCE(d.synthesis_mode, '') AS synthesis_mode
                 FROM dossiers d
                 LEFT JOIN dossier_facts f ON f.dossier_id = d.id
                 WHERE d.status = 'active'
@@ -132,12 +144,11 @@ class MeridianWorker:
                     except Exception:
                         pass
 
-        # Pass 2 (Deep): Synthesize, cross-verify, and run full-text Deep Intelligence Reports
-        # On Cycle 1 (boot), keep ZeroGPU off in the background loop so Cycle 1 finishes in <35s
-        # and immediately persists meridian.db to HF Vault + seeds default watches.
-        allow_bg_llm = self._cycles_completed >= 1
+        # Pass 2 (Deep): Synthesize, cross-verify, and run full-text Deep Intelligence Reports.
+        # Keep Pass 2 fast/deterministic on Cycle 1 so boot + HF Vault backup complete in <35s.
         stats["cross_verified"] = 0
         stats["deep_analyzed"] = 0
+        stats["ai_upgraded"] = 0
         for row in d_rows:
             did = int(row["id"])
             imp = int(row["impact_score"] or 0)
@@ -150,11 +161,12 @@ class MeridianWorker:
                         stats["cross_verified"] += 1
                 except Exception:
                     pass
-            s_res = synthesizer.synthesize_dossier(
-                did, db_path=self.db_path, runtime=self.runtime, allow_zerogpu=allow_bg_llm
-            )
-            if s_res.get("status") == "ok":
-                stats["synthesized"] += 1
+            if str(row["synthesis_mode"] or "") != "qwen2.5-3b":
+                s_res = synthesizer.synthesize_dossier(
+                    did, db_path=self.db_path, runtime=self.runtime, allow_zerogpu=False
+                )
+                if s_res.get("status") == "ok":
+                    stats["synthesized"] += 1
             if not skip_harvest and imp >= 55 and stats["deep_analyzed"] < 8:
                 try:
                     import deep_analysis
@@ -162,7 +174,7 @@ class MeridianWorker:
                         da_res = deep_analysis.generate_deep_analysis(
                             did,
                             fetch_full_text=True,
-                            allow_llm=allow_bg_llm,
+                            allow_llm=False,
                             db_path=self.db_path,
                         )
                         if da_res.get("status") == "ok":
@@ -177,6 +189,54 @@ class MeridianWorker:
                         stats["telegram_sent"] = stats.get("telegram_sent", 0) + 1
                 except Exception:
                     pass
+
+        # Pass 3 (ZeroGPU AI Upgrade Pass — Cycle 2+):
+        # Explicitly upgrades top front-page briefs (impact >= 60) that are still 'deterministic'
+        # into Qwen2.5-3B prose + ZeroGPU Deep Analysis (max 4/cycle, protected by split budget).
+        if self._cycles_completed >= 1:
+            try:
+                import ai_analyst
+                import deep_analysis
+                if ai_analyst.is_zerogpu_ai_enabled():
+                    ai_conn = get_db_connection(self.db_path)
+                    try:
+                        upgrade_rows = ai_conn.execute(
+                            """
+                            SELECT d.id, d.synthesis_mode, COALESCE(da.analysis_mode, '') AS deep_mode
+                            FROM dossiers d
+                            LEFT JOIN dossier_deep_analysis da ON da.dossier_id = d.id
+                            WHERE d.status = 'active'
+                              AND d.impact_score >= 60
+                              AND (
+                                  COALESCE(d.synthesis_mode, 'deterministic') != 'qwen2.5-3b'
+                                  OR COALESCE(da.analysis_mode, '') != 'zerogpu-deep'
+                              )
+                            ORDER BY d.impact_score DESC, d.source_count DESC, d.event_date DESC
+                            LIMIT 4
+                            """
+                        ).fetchall()
+                    finally:
+                        ai_conn.close()
+
+                    for urow in upgrade_rows:
+                        udid = int(urow["id"])
+                        upgraded_this = False
+                        if str(urow["synthesis_mode"] or "") != "qwen2.5-3b":
+                            sr = synthesizer.synthesize_dossier(
+                                udid, db_path=self.db_path, runtime=self.runtime, allow_zerogpu=True
+                            )
+                            if sr.get("synthesis_mode") == "qwen2.5-3b":
+                                upgraded_this = True
+                        if str(urow["deep_mode"] or "") != "zerogpu-deep":
+                            dr = deep_analysis.generate_deep_analysis(
+                                udid, fetch_full_text=True, allow_llm=True, db_path=self.db_path
+                            )
+                            if dr.get("analysis_mode") == "zerogpu-deep":
+                                upgraded_this = True
+                        if upgraded_this:
+                            stats["ai_upgraded"] += 1
+            except Exception:
+                pass
 
         # Optional Phase 4 URL Watcher hook (seed defaults once when not testing)
         try:
@@ -235,5 +295,15 @@ class MeridianWorker:
             except Exception as exc:
                 with self._lock:
                     self._last_error = str(exc)[:220]
-            if self._stop_event.wait(timeout=self.interval_seconds):
+            # After Cycle 1 boots cleanly, run Cycle 2 in 45s (instead of waiting 15m)
+            # so ZeroGPU Qwen2.5-3B upgrades top front-page briefs immediately after preload!
+            wait_sec = self.interval_seconds
+            if self._cycles_completed == 1:
+                try:
+                    import ai_analyst
+                    if ai_analyst.is_zerogpu_ai_enabled():
+                        wait_sec = min(45, self.interval_seconds)
+                except Exception:
+                    pass
+            if self._stop_event.wait(timeout=wait_sec):
                 break

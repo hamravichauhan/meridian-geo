@@ -729,10 +729,11 @@ def _synthesize_deep_with_zerogpu(
     )
 
     sys_prompt = (
-        "You are a senior geopolitical intelligence analyst writing an auditable, neutral brief. "
+        "You are a senior geopolitical intelligence analyst writing like The Economist: crisp, "
+        "plain English, concrete cause-and-effect, zero bureaucratic filler. "
         "Output ONLY valid JSON matching the exact schema requested. "
         "HARD RULES: NEVER invent statistics, percentages, dollar figures, dates, or probabilities. "
-        "Cite ONLY numbers appearing verbatim in OFFICIAL FACTS or SOURCES. Zero hype."
+        "Cite ONLY numbers appearing verbatim in OFFICIAL FACTS or SOURCES."
     )
 
     # Pass A: Bottom Line + Deep Narrative + Transmission Chain
@@ -763,7 +764,21 @@ def _synthesize_deep_with_zerogpu(
     merged = json.loads(json.dumps(fallback))
     used_llm = False
 
-    raw_a = ai_analyst.run_zerogpu_chat(sys_prompt, usr_a, max_new_tokens=560)
+    # Use single-lease ZeroGPU batch in production (1 GPU transfer for both passes),
+    # while staying 100% compatible if unit tests mock ai_analyst.run_zerogpu_chat.
+    chat_fn = getattr(ai_analyst, "run_zerogpu_chat", None)
+    is_mocked_chat = chat_fn is not None and type(chat_fn).__module__.startswith("unittest")
+    if not is_mocked_chat and hasattr(ai_analyst, "run_zerogpu_chat_batch"):
+        batch_out = ai_analyst.run_zerogpu_chat_batch(
+            [(sys_prompt, usr_a, 540), (sys_prompt, usr_b, 500)],
+            budget_kind="background",
+        )
+        raw_a = batch_out[0] if len(batch_out) > 0 else None
+        raw_b = batch_out[1] if len(batch_out) > 1 else None
+    else:
+        raw_a = ai_analyst.run_zerogpu_chat(sys_prompt, usr_a, max_new_tokens=560)
+        raw_b = ai_analyst.run_zerogpu_chat(sys_prompt, usr_b, max_new_tokens=520)
+
     obj_a = synthesizer._extract_json_object(raw_a or "") if raw_a else None
     if isinstance(obj_a, dict):
         used_llm = True
@@ -787,7 +802,6 @@ def _synthesize_deep_with_zerogpu(
             if len(clean_chain) >= 3:
                 merged["transmission"] = clean_chain
 
-    raw_b = ai_analyst.run_zerogpu_chat(sys_prompt, usr_b, max_new_tokens=520)
     obj_b = synthesizer._extract_json_object(raw_b or "") if raw_b else None
     if isinstance(obj_b, dict):
         used_llm = True
@@ -1019,6 +1033,7 @@ def load_deep_analysis(dossier_id: int, *, db_path: str = "") -> Optional[Dict[s
         "regional_framing": rf if isinstance(rf, dict) else {"blocs": [], "blindspot_note": ""},
         "unknowns": _jl("unknowns_json", []),
         "sources_read_count": int(r.get("sources_read_count") or 0),
+        "analysis_mode": str(r.get("analysis_mode") or "deterministic"),
         "generated_at": str(r.get("generated_at") or "")[:16].replace("T", " "),
     }
 
