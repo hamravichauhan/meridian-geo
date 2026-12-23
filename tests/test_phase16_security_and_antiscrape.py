@@ -118,6 +118,30 @@ class TestPhase24SecurityAndAntiScrape(unittest.TestCase):
         self.assertNotIn('rel="alternate" type="application/rss+xml"', home.text)
         self.assertIn("Source: Meridian Geopolitical Intelligence", home.text)
 
+    def test_05_phase26_honeypot_trap_ban_and_robots_disallow(self):
+        # Invisible honeypot link present in rendered footer with aria-hidden & tabindex=-1
+        home = self.client.get("/")
+        self.assertEqual(home.status_code, 200)
+        self.assertIn('href="/_internal/archive-dump"', home.text)
+        self.assertIn('class="hp-trap"', home.text)
+        self.assertIn('aria-hidden="true"', home.text)
+
+        # robots.txt explicitly keeps honest search engines away from /_internal/
+        rb = self.client.get("/robots.txt")
+        self.assertEqual(rb.status_code, 200)
+        self.assertIn("Disallow: /_internal/", rb.text)
+
+        # Hitting the honeypot always returns 403 Forbidden
+        trap = self.client.get("/_internal/archive-dump")
+        self.assertEqual(trap.status_code, 403)
+
+        # IP ban registry records and clears cleanly
+        self.assertFalse(meridian_app._is_ip_banned("203.0.113.55"))
+        meridian_app._ban_ip("203.0.113.55", duration_sec=3600.0)
+        self.assertTrue(meridian_app._is_ip_banned("203.0.113.55"))
+        meridian_app.reset_rate_limits()
+        self.assertFalse(meridian_app._is_ip_banned("203.0.113.55"))
+
 
 if __name__ == "__main__":
     unittest.main()

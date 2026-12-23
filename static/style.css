@@ -50,6 +50,16 @@ h1, h2, h3, h4 {
   white-space: nowrap;
   border: 0;
 }
+.hp-trap {
+  position: fixed;
+  left: -99999px;
+  top: -99999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
 
 a { color: inherit; text-decoration: none; }
 .mono { font-family: var(--mono); }

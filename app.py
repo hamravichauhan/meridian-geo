@@ -120,6 +120,30 @@ def _bg_enrich_dossier(dossier_id: int, needs_facts: bool, needs_deep: bool) -> 
 # ---------------------------------------------------------------------------
 _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: Dict[str, Deque[float]] = defaultdict(deque)
+_BANNED_IPS: Dict[str, float] = {}
+
+
+def _is_ip_banned(client_ip: str) -> bool:
+    if not client_ip or client_ip == "unknown":
+        return False
+    now = time.monotonic()
+    with _RATE_LOCK:
+        exp = _BANNED_IPS.get(client_ip)
+        if exp is None:
+            return False
+        if exp <= now:
+            _BANNED_IPS.pop(client_ip, None)
+            return False
+        return True
+
+
+def _ban_ip(client_ip: str, duration_sec: float = 3600.0) -> None:
+    if not client_ip or client_ip == "unknown":
+        return
+    with _RATE_LOCK:
+        if len(_BANNED_IPS) > 4000:
+            _BANNED_IPS.clear()
+        _BANNED_IPS[client_ip] = time.monotonic() + duration_sec
 
 _PROBE_PATH_PARTS = (
     "/.env",
@@ -254,6 +278,7 @@ def _check_rate_limit(
 def reset_rate_limits() -> None:
     with _RATE_LOCK:
         _RATE_BUCKETS.clear()
+        _BANNED_IPS.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -314,6 +339,17 @@ async def security_headers_middleware(request: Request, call_next):
     if is_waf_attack_payload(path, query_str):
         return PlainTextResponse("Blocked by security policy.", status_code=403)
 
+    is_health = path in ("/health", "/api/v1/health")
+    is_testing = os.getenv("MERIDIAN_TESTING", "").strip() == "1"
+    cip_global = _real_client_ip(request)
+    if path.startswith("/_internal/"):
+        if not is_testing:
+            _ban_ip(cip_global, 3600.0)
+        return PlainTextResponse("Forbidden", status_code=403)
+
+    if not is_health and not is_testing and _is_ip_banned(cip_global):
+        return PlainTextResponse("Access temporarily restricted.", status_code=403)
+
     if method == "POST":
         cl_raw = request.headers.get("content-length") or ""
         try:
@@ -322,12 +358,10 @@ async def security_headers_middleware(request: Request, call_next):
         except ValueError:
             return PlainTextResponse("Invalid content-length", status_code=400)
 
-    is_health = path in ("/health", "/api/v1/health")
     ua = request.headers.get("user-agent") or ""
     if not is_health and is_blocked_scraper_ua(ua):
         return PlainTextResponse("Automated scraping is not permitted.", status_code=403)
 
-    is_testing = os.getenv("MERIDIAN_TESTING", "").strip() == "1"
     # Same-origin API harvest guard + per-IP rate limit on origin too (blocks HF-origin bypass)
     if path.startswith("/api/v1/") and not is_health and not is_testing:
         if not path.startswith("/api/v1/charts/"):
@@ -1291,6 +1325,10 @@ def api_deepen_dossier(request: Request, slug: str):
 @app.get("/api/v1/dossiers/{slug}/export.md")
 def api_export_dossier_markdown(request: Request, slug: str):
     """Exports a clean, citation-ready Markdown intelligence brief for creators & analysts."""
+    if os.getenv("MERIDIAN_TESTING", "").strip() != "1":
+        cip = _real_client_ip(request)
+        if not _check_rate_limit(f"export:{cip}", limit_per_hour=5, window_sec=3600.0):
+            raise HTTPException(status_code=429, detail="Export limit reached (5 per hour). Please wait.")
     conn = db.get_db_connection()
     try:
         row = conn.execute("SELECT * FROM dossiers WHERE slug = ? LIMIT 1", (slug,)).fetchone()
@@ -1569,6 +1607,7 @@ def robots_txt(request: Request):
         "Allow: /\n"
         "Disallow: /api/\n"
         "Disallow: /embed/\n"
+        "Disallow: /_internal/\n"
         f"Sitemap: {base}/sitemap.xml\n"
     )
     return Response(content=body, media_type="text/plain; charset=utf-8")
