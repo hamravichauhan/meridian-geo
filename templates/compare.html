@@ -178,6 +178,9 @@
         var optB = b && b.options[b.selectedIndex];
         var sa = optA ? optA.getAttribute('data-slug') : '';
         var sb = optB ? optB.getAttribute('data-slug') : '';
+        if (typeof window.meridianStartProgress === 'function') window.meridianStartProgress();
+        var mainEl = document.getElementById('main-content');
+        if (mainEl) mainEl.classList.add('is-loading-panel');
         if (sa && sb && sa !== sb) {
             window.location.href = '/compare/' + encodeURIComponent(sa) + '-vs-' + encodeURIComponent(sb);
         } else if (form) {

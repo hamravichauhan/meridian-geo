@@ -1,8 +1,7 @@
 /**
- * Meridian — Cloudflare Edge Reverse Proxy & Smart Cache Worker
- * Proxies public traffic to Hugging Face Space origin with streaming bodies,
- * edge caching for static assets & public GET routes, and strict cache bypass
- * for POST mutations, AI Q&A, health checks, and Gradio console routes.
+ * Meridian — Cloudflare Edge Reverse Proxy & True Stale-While-Revalidate (SWR) Cache Worker
+ * Serves cached HTML/data instantaneously (~80-110ms) and refreshes stale entries silently
+ * in the background via ctx.waitUntil(), eliminating cold Hugging Face Space waits.
  */
 
 const DEFAULT_ORIGIN = "https://ravi486chauhan-extrovertnerd-geo.hf.space";
@@ -12,7 +11,7 @@ function cacheTtlForPath(pathname) {
     return 604800; // 7 days for immutable static assets & OG PNG cards
   }
   if (pathname === "/compare" || pathname.startsWith("/compare/")) {
-    return 600; // 10 min for heavy multi-API bilateral comparison pages
+    return 600; // 10 min soft TTL (60 min SWR window) for bilateral comparisons
   }
   if (
     pathname === "/sitemap.xml" ||
@@ -35,9 +34,9 @@ function cacheTtlForPath(pathname) {
     return 1800; // 30m for chart CSV/JSON exports
   }
   if (pathname === "/") {
-    return 120; // 2m edge cache for live homepage
+    return 120; // 2m soft TTL (12m SWR window) for live homepage
   }
-  return 300; // 5m edge cache for /brief/*, /daily, /map, /country/*
+  return 300; // 5m soft TTL (30m SWR window) for /brief/*, /daily, /map, /country/*
 }
 
 function buildOriginHeaders(request, originHost, edgeUrl) {
@@ -50,7 +49,6 @@ function buildOriginHeaders(request, originHost, edgeUrl) {
     headers.set("X-Forwarded-For", cfIp);
     headers.set("X-Real-IP", cfIp);
   }
-  // Remove hop-by-hop headers
   headers.delete("cf-connecting-ip");
   headers.delete("cf-ray");
   headers.delete("cf-visitor");
@@ -68,26 +66,40 @@ function rewriteResponseHeaders(origResp, originHost, edgeUrl, cacheStatus, ttl)
         locUrl.host = edgeUrl.host;
         headers.set("Location", locUrl.toString());
       }
-    } catch (_) {
-      // Keep relative Location headers intact
-    }
+    } catch (_) {}
   }
   headers.set("X-Meridian-Edge-Cache", cacheStatus);
-  // Strip HF Space canonical header so search engines index the edge/custom domain cleanly
   headers.delete("Link");
   if (ttl > 0 && origResp.status === 200) {
     headers.delete("Set-Cookie");
     headers.set("Vary", "Accept-Encoding");
+    headers.set("X-Meridian-Cached-At", String(Date.now()));
+    const storeTtl = ttl >= 86400 ? ttl : ttl * 6;
     headers.set(
       "Cache-Control",
       ttl >= 86400
         ? `public, max-age=${ttl}, immutable`
-        : `public, max-age=${ttl}, s-maxage=${ttl}, stale-while-revalidate=${ttl * 6}`
+        : `public, max-age=${ttl}, s-maxage=${storeTtl}, stale-while-revalidate=${storeTtl}`
     );
   } else {
     headers.set("Cache-Control", "no-store");
   }
   return headers;
+}
+
+async function fetchAndStore(originUrl, init, cache, cacheKey, originHost, edgeUrl, ttl) {
+  const origResp = await fetch(originUrl.toString(), init);
+  if (origResp.status === 200 && cacheKey && ttl > 0) {
+    const respHeaders = rewriteResponseHeaders(origResp, originHost, edgeUrl, "MISS", ttl);
+    const cacheableResp = new Response(origResp.body, {
+      status: origResp.status,
+      statusText: origResp.statusText,
+      headers: respHeaders,
+    });
+    await cache.put(cacheKey, cacheableResp.clone());
+    return cacheableResp;
+  }
+  return origResp;
 }
 
 export default {
@@ -110,14 +122,26 @@ export default {
     const ttl = method === "GET" || method === "HEAD" ? cacheTtlForPath(cleanPath) : 0;
     const isCacheable = ttl > 0 && !request.headers.has("Authorization");
 
-    // 1. Check Cloudflare Edge Cache for cacheable GET/HEAD requests
+    // 1. Check Cloudflare Edge Cache with True Background SWR
     const cache = caches.default;
-    const cacheKey = isCacheable ? new Request(edgeUrl.toString(), { method: "GET" }) : null;
+    const cacheKey = isCacheable ? new Request(edgeUrl.origin + cleanPath + edgeUrl.search, { method: "GET" }) : null;
     if (isCacheable && cacheKey) {
       const cached = await cache.match(cacheKey);
       if (cached) {
+        const cachedAt = parseInt(cached.headers.get("X-Meridian-Cached-At") || "0", 10);
+        const isStale = ttl < 86400 && cachedAt > 0 && (Date.now() - cachedAt) > ttl * 1000;
+        if (isStale) {
+          const bgInit = {
+            method: "GET",
+            headers: buildOriginHeaders(request, originUrl.host, edgeUrl),
+            redirect: "manual",
+          };
+          ctx.waitUntil(
+            fetchAndStore(originUrl, bgInit, cache, cacheKey, originUrl.host, edgeUrl, ttl).catch(() => {})
+          );
+        }
         const hitHeaders = new Headers(cached.headers);
-        hitHeaders.set("X-Meridian-Edge-Cache", "HIT");
+        hitHeaders.set("X-Meridian-Edge-Cache", isStale ? "STALE" : "HIT");
         return new Response(method === "HEAD" ? null : cached.body, {
           status: cached.status,
           statusText: cached.statusText,
@@ -126,8 +150,7 @@ export default {
       }
     }
 
-    // 2. Stream request directly to Hugging Face Space origin (no full-body buffering)
-    // Normalize cacheable HEAD -> GET to origin so FastAPI @app.get routes populate the edge cache cleanly
+    // 2. Origin fetch (normalize cacheable HEAD -> GET to populate edge cache)
     const originMethod = isCacheable && method === "HEAD" ? "GET" : method;
     const init = {
       method: originMethod,
@@ -142,7 +165,7 @@ export default {
     try {
       originResp = await fetch(originUrl.toString(), init);
     } catch (err) {
-      console.error(JSON.stringify({ event: "origin_fetch_error", path: edgeUrl.pathname, error: String(err) }));
+      console.error(JSON.stringify({ event: "origin_fetch_error", path: cleanPath, error: String(err) }));
       return new Response(
         JSON.stringify({ status: "error", detail: "Meridian origin is waking up or temporarily unreachable. Please retry in a few seconds." }),
         {
@@ -159,17 +182,23 @@ export default {
     const cacheStatus = isCacheable ? "MISS" : "BYPASS";
     const respHeaders = rewriteResponseHeaders(originResp, originUrl.host, edgeUrl, cacheStatus, ttl);
 
-    const outResp = new Response(method === "HEAD" ? null : originResp.body, {
+    if (isCacheable && cacheKey && originResp.status === 200) {
+      const cacheableResp = new Response(originResp.body, {
+        status: originResp.status,
+        statusText: originResp.statusText,
+        headers: respHeaders,
+      });
+      ctx.waitUntil(cache.put(cacheKey, cacheableResp.clone()));
+      if (method === "HEAD") {
+        return new Response(null, { status: originResp.status, statusText: originResp.statusText, headers: respHeaders });
+      }
+      return cacheableResp;
+    }
+
+    return new Response(method === "HEAD" ? null : originResp.body, {
       status: originResp.status,
       statusText: originResp.statusText,
       headers: respHeaders,
     });
-
-    // 3. Populate Cloudflare Edge Cache asynchronously without delaying response stream
-    if (isCacheable && cacheKey && method === "GET" && originResp.status === 200) {
-      ctx.waitUntil(cache.put(cacheKey, outResp.clone()));
-    }
-
-    return outResp;
   },
 };

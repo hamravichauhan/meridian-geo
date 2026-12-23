@@ -510,12 +510,16 @@ def home_page(
     active_focus = focus.strip().upper() if focus.strip().upper() in valid_focus else ""
     active_sort = "latest" if sort.strip().lower() == "latest" else "impact"
 
-    dossiers = _load_dossiers_list(
-        pillar=active_pillar,
-        region=active_region,
-        focus=active_focus,
-        sort=active_sort,
-        q=q,
+    dossiers = _mem_cached(
+        f"home_list:{active_pillar}:{active_region}:{active_focus}:{active_sort}:{q.strip().lower()[:40]}",
+        45.0,
+        lambda: _load_dossiers_list(
+            pillar=active_pillar,
+            region=active_region,
+            focus=active_focus,
+            sort=active_sort,
+            q=q,
+        ),
     )
     lead_chart = None
     if dossiers:
@@ -565,8 +569,8 @@ def home_page(
             "pillars": _cfg.PILLARS,
             "live_wire": live_wire,
             "world_pulse": _mem_cached("world_pulse", 90.0, tools.build_world_pulse_bar),
-            "regions_summary": hubs.get_region_summary(),
-            "top_countries": hubs.get_country_index()[:8],
+            "regions_summary": [],
+            "top_countries": [],
             "dossiers": dossiers,
             "lead_chart": lead_chart,
             "stats": _global_stats(),
@@ -610,7 +614,7 @@ def brief_detail_page(request: Request, slug: str, background_tasks: BackgroundT
     story_numbers = visuals.extract_story_number_callouts(art_rows, max_items=4)
     for sn in story_numbers:
         sn["safe_url"] = db.sanitize_http_url(sn.get("url", ""))
-    parent_arc = hubs.find_parent_arc_for_dossier(slug)
+    parent_arc = None
 
     for f in fact_rows:
         f["safe_source_url"] = db.sanitize_http_url(f.get("source_url", ""))

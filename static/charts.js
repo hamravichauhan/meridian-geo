@@ -218,6 +218,7 @@
     const existing = window.echarts.getInstanceByDom(el);
     const chart = existing || window.echarts.init(el, null, { renderer: "canvas" });
     chart.setOption(buildOption(spec), true);
+    el.classList.add("is-ready");
     if (!existing) {
       instances.push({ el, chart, spec });
       if (window.ResizeObserver) {

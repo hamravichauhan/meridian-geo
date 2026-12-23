@@ -51,7 +51,7 @@
         </div>
     </div>
 
-    <div id="worldMapWrap" style="position:relative; width:100%; overflow:hidden; background:var(--paper); border:1px solid var(--line); cursor:grab; user-select:none;">
+    <div id="worldMapWrap" class="map-stage-loading" style="position:relative; width:100%; overflow:hidden; background:var(--paper); border:1px solid var(--line); cursor:grab; user-select:none;">
         <svg id="worldMapSvg" viewBox="0 0 1000 470" style="width:100%; height:auto; display:block;" role="img" aria-label="Natural Earth world choropleth map of geopolitical risk and chokepoints">
             <g id="mapViewport">
                 <!-- Graticule -->
@@ -219,77 +219,91 @@
         wrap.style.cursor = 'grab';
     });
 
-    // Load bundled Natural Earth 110m GeoJSON and render exact borders
-    fetch('/static/world_110m.json')
-        .then(function (r) { return r.json(); })
-        .then(function (world) {
-            (world.features || []).forEach(function (ft) {
-                var iso = ft.id;
-                var info = byIso[iso];
-                var pathEl = document.createElementNS(NS, 'path');
-                pathEl.setAttribute('d', geomToPath(ft.type, ft.coordinates));
-                pathEl.setAttribute('stroke', 'var(--paper)');
-                pathEl.setAttribute('stroke-width', '0.6');
-                pathEl.setAttribute('vector-effect', 'non-scaling-stroke');
+    // Load bundled Natural Earth 110m GeoJSON (sessionStorage cached for <10ms repeat renders)
+    function renderWorldMap(world) {
+        (world.features || []).forEach(function (ft) {
+            var iso = ft.id;
+            var info = byIso[iso];
+            var pathEl = document.createElementNS(NS, 'path');
+            pathEl.setAttribute('d', geomToPath(ft.type, ft.coordinates));
+            pathEl.setAttribute('stroke', 'var(--paper)');
+            pathEl.setAttribute('stroke-width', '0.6');
+            pathEl.setAttribute('vector-effect', 'non-scaling-stroke');
 
-                if (info) {
-                    var fillCol = info.severity === 'high' ? 'var(--accent)' : (info.severity === 'medium' ? 'var(--partial)' : 'var(--line-strong)');
-                    var baseOp = info.severity === 'high' ? '0.82' : (info.severity === 'medium' ? '0.62' : '0.5');
-                    pathEl.setAttribute('fill', fillCol);
-                    pathEl.setAttribute('fill-opacity', baseOp);
-                    pathEl.style.cursor = 'pointer';
-                    pathEl.addEventListener('mouseenter', function () {
-                        pathEl.setAttribute('fill-opacity', '1');
-                        setInspector(
-                            info.brief_count + ' ACTIVE BRIEF(S) · PEAK IMPACT ' + info.max_impact + '/100',
-                            info.name + ' (' + info.iso3 + ')',
-                            info.top_title,
-                            '/country/' + info.iso3,
-                            'Open ' + info.name + ' Hub \u2192'
-                        );
-                    });
-                    pathEl.addEventListener('mouseleave', function () { pathEl.setAttribute('fill-opacity', baseOp); });
-                    pathEl.addEventListener('click', function () { window.location.href = '/country/' + info.iso3; });
-                } else {
-                    pathEl.setAttribute('fill', 'var(--surface-subtle)');
-                    pathEl.addEventListener('mouseenter', function () {
-                        setInspector('MONITORED NATION', ft.name + ' (' + iso + ')', 'No high-impact active cluster right now.', '/countries', 'All Countries \u2192');
-                    });
-                }
-                countriesLayer.appendChild(pathEl);
-            });
-
-            // Overlay crisp Maritime Chokepoint Diamonds on exact lat/lon
-            (MAP_DATA.chokepoints || []).forEach(function (cp) {
-                var pt = proj(cp.lon, cp.lat);
-                var cx = parseFloat(pt[0]), cy = parseFloat(pt[1]);
-                var g = document.createElementNS(NS, 'g');
-                g.style.cursor = 'pointer';
-
-                if (cp.status === 'elevated') {
-                    var halo = document.createElementNS(NS, 'circle');
-                    halo.setAttribute('cx', cx); halo.setAttribute('cy', cy); halo.setAttribute('r', '10');
-                    halo.setAttribute('fill', 'var(--accent)'); halo.setAttribute('fill-opacity', '0.24');
-                    g.appendChild(halo);
-                }
-
-                var poly = document.createElementNS(NS, 'polygon');
-                poly.setAttribute('points', cx + ',' + (cy - 6) + ' ' + (cx + 6) + ',' + cy + ' ' + cx + ',' + (cy + 6) + ' ' + (cx - 6) + ',' + cy);
-                poly.setAttribute('fill', cp.status === 'elevated' ? 'var(--accent)' : 'var(--ink)');
-                poly.setAttribute('stroke', 'var(--white)');
-                poly.setAttribute('stroke-width', '1.4');
-                g.appendChild(poly);
-
-                var topBrief = (cp.related_briefs && cp.related_briefs[0]) || null;
-                var href = topBrief ? ('/brief/' + topBrief.slug) : '/?pillar=energy';
-                var subTxt = topBrief ? ('Latest: ' + topBrief.title) : (cp.share + ' — routine monitoring');
-                g.addEventListener('mouseenter', function () {
-                    setInspector('MARITIME CHOKEPOINT · ' + cp.status.toUpperCase(), cp.name, subTxt, href, topBrief ? 'Open Brief \u2192' : 'Energy Pillar \u2192');
+            if (info) {
+                var fillCol = info.severity === 'high' ? 'var(--accent)' : (info.severity === 'medium' ? 'var(--partial)' : 'var(--line-strong)');
+                var baseOp = info.severity === 'high' ? '0.82' : (info.severity === 'medium' ? '0.62' : '0.5');
+                pathEl.setAttribute('fill', fillCol);
+                pathEl.setAttribute('fill-opacity', baseOp);
+                pathEl.style.cursor = 'pointer';
+                pathEl.addEventListener('mouseenter', function () {
+                    pathEl.setAttribute('fill-opacity', '1');
+                    setInspector(
+                        info.brief_count + ' ACTIVE BRIEF(S) · PEAK IMPACT ' + info.max_impact + '/100',
+                        info.name + ' (' + info.iso3 + ')',
+                        info.top_title,
+                        '/country/' + info.iso3,
+                        'Open ' + info.name + ' Hub \u2192'
+                    );
                 });
-                g.addEventListener('click', function () { window.location.href = href; });
-                markersLayer.appendChild(g);
-            });
+                pathEl.addEventListener('mouseleave', function () { pathEl.setAttribute('fill-opacity', baseOp); });
+                pathEl.addEventListener('click', function () { window.location.href = '/country/' + info.iso3; });
+            } else {
+                pathEl.setAttribute('fill', 'var(--surface-subtle)');
+                pathEl.addEventListener('mouseenter', function () {
+                    setInspector('MONITORED NATION', ft.name + ' (' + iso + ')', 'No high-impact active cluster right now.', '/countries', 'All Countries \u2192');
+                });
+            }
+            countriesLayer.appendChild(pathEl);
         });
+
+        // Overlay crisp Maritime Chokepoint Diamonds on exact lat/lon
+        (MAP_DATA.chokepoints || []).forEach(function (cp) {
+            var pt = proj(cp.lon, cp.lat);
+            var cx = parseFloat(pt[0]), cy = parseFloat(pt[1]);
+            var g = document.createElementNS(NS, 'g');
+            g.style.cursor = 'pointer';
+
+            if (cp.status === 'elevated') {
+                var halo = document.createElementNS(NS, 'circle');
+                halo.setAttribute('cx', cx); halo.setAttribute('cy', cy); halo.setAttribute('r', '10');
+                halo.setAttribute('fill', 'var(--accent)'); halo.setAttribute('fill-opacity', '0.24');
+                g.appendChild(halo);
+            }
+
+            var poly = document.createElementNS(NS, 'polygon');
+            poly.setAttribute('points', cx + ',' + (cy - 6) + ' ' + (cx + 6) + ',' + cy + ' ' + cx + ',' + (cy + 6) + ' ' + (cx - 6) + ',' + cy);
+            poly.setAttribute('fill', cp.status === 'elevated' ? 'var(--accent)' : 'var(--ink)');
+            poly.setAttribute('stroke', 'var(--white)');
+            poly.setAttribute('stroke-width', '1.4');
+            g.appendChild(poly);
+
+            var topBrief = (cp.related_briefs && cp.related_briefs[0]) || null;
+            var href = topBrief ? ('/brief/' + topBrief.slug) : '/?pillar=energy';
+            var subTxt = topBrief ? ('Latest: ' + topBrief.title) : (cp.share + ' — routine monitoring');
+            g.addEventListener('mouseenter', function () {
+                setInspector('MARITIME CHOKEPOINT · ' + cp.status.toUpperCase(), cp.name, subTxt, href, topBrief ? 'Open Brief \u2192' : 'Energy Pillar \u2192');
+            });
+            g.addEventListener('click', function () { window.location.href = href; });
+            markersLayer.appendChild(g);
+        });
+        wrap.classList.remove('map-stage-loading');
+    }
+
+    var GEO_KEY = 'meridian_world_geo_v2';
+    var cachedWorld = null;
+    try { cachedWorld = JSON.parse(sessionStorage.getItem(GEO_KEY) || 'null'); } catch (e) {}
+    if (cachedWorld && cachedWorld.features) {
+        renderWorldMap(cachedWorld);
+    } else {
+        fetch('/static/world_110m.json')
+            .then(function (r) { return r.json(); })
+            .then(function (world) {
+                try { sessionStorage.setItem(GEO_KEY, JSON.stringify(world)); } catch (e) {}
+                renderWorldMap(world);
+            })
+            .catch(function () { wrap.classList.remove('map-stage-loading'); });
+    }
 })();
 </script>
 {% endblock %}

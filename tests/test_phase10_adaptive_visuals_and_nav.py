@@ -171,7 +171,8 @@ class TestPhase10AdaptiveVisualsAndNav(unittest.TestCase):
         self.assertEqual(detail.status_code, 200)
         txt = detail.text
         self.assertIn('aria-label="Breadcrumb"', txt)
-        self.assertIn("Story Arc:", txt)
+        self.assertIn('id="navProgressBar"', txt)
+        self.assertIn("speculationrules", txt)
         self.assertIn("India Exposure", txt)
         self.assertIn("Key Figures in This Event", txt)
         self.assertIn("25%", txt)

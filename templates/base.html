@@ -18,8 +18,25 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&display=swap"></noscript>
-    <link rel="stylesheet" href="/static/tokens.css?v=5">
-    <link rel="stylesheet" href="/static/style.css?v=5">
+    <link rel="stylesheet" href="/static/tokens.css?v=6">
+    <link rel="stylesheet" href="/static/style.css?v=6">
+    <script type="speculationrules">
+    {
+      "prerender": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/*" },
+              { "not": { "href_matches": "/api/*" } },
+              { "not": { "href_matches": "/watcher*" } },
+              { "not": { "href_matches": "/gradio*" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+    </script>
     <script>
         (function () {
             var t = localStorage.getItem('meridian_theme') || localStorage.getItem('en_theme') || 'light';
@@ -29,6 +46,7 @@
     {% block extra_head %}{% endblock %}
 </head>
 <body>
+<div id="navProgressBar" class="nav-progress-bar" aria-hidden="true"></div>
 <a href="#main-content" class="skip-link">Skip to content</a>
 
 <header class="site-header">
@@ -162,6 +180,7 @@
                 clearTimeout(timer);
                 var q = (cmdIn.value || '').trim();
                 if (!q) return;
+                cmdRes.innerHTML = '<div class="skel-lines" aria-label="Searching"><span class="skel-bar" style="width:72%;"></span><span class="skel-bar" style="width:94%;"></span><span class="skel-bar" style="width:58%;"></span></div>';
                 timer = setTimeout(async function () {
                     var html = '';
                     var words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -209,6 +228,31 @@
         }
         document.addEventListener('pointerover', prefetchLink, { passive: true });
         document.addEventListener('touchstart', prefetchLink, { passive: true });
+
+        // Top 2px instant navigation progress bar on link click / form submit
+        var navBar = document.getElementById('navProgressBar');
+        function startNavProgress() {
+            if (!navBar) return;
+            navBar.classList.add('is-active');
+            navBar.style.width = '38%';
+            setTimeout(function () { if (navBar.classList.contains('is-active')) navBar.style.width = '76%'; }, 180);
+            setTimeout(function () { if (navBar.classList.contains('is-active')) navBar.style.width = '90%'; }, 900);
+        }
+        function resetNavProgress() {
+            if (!navBar) return;
+            navBar.classList.remove('is-active');
+            navBar.style.width = '0%';
+        }
+        document.addEventListener('click', function (e) {
+            if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+            var href = a.getAttribute('href') || '';
+            if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
+            if (href.charAt(0) === '/' || href.indexOf(window.location.origin) === 0) startNavProgress();
+        });
+        window.addEventListener('pageshow', resetNavProgress);
+        window.meridianStartProgress = startNavProgress;
     })();
 </script>
 {% block extra_js %}{% endblock %}
