@@ -11,8 +11,10 @@
 <meta name="twitter:image" content="{{ og_image_url }}">
 {% endblock %}
 {% block extra_head %}
+{% if charts %}
 <script src="/static/echarts.common.min.js" defer></script>
 <script src="/static/charts.js" defer></script>
+{% endif %}
 <script type="application/ld+json">{{ json_ld_str | safe }}</script>
 {% endblock %}
 

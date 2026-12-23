@@ -191,6 +191,24 @@
                 }, 160);
             });
         }
+
+        // Zero-latency hover/touch link prefetching (instant page transitions)
+        var prefetched = {};
+        function prefetchLink(e) {
+            var a = e.target && e.target.closest ? e.target.closest('a[href^="/"]') : null;
+            if (!a) return;
+            var href = a.getAttribute('href') || '';
+            if (!href || prefetched[href] || href.indexOf('/api/') === 0 || href.indexOf('#') === 0) return;
+            if (navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''))) return;
+            prefetched[href] = true;
+            var lnk = document.createElement('link');
+            lnk.rel = 'prefetch';
+            lnk.as = 'document';
+            lnk.href = href;
+            document.head.appendChild(lnk);
+        }
+        document.addEventListener('pointerover', prefetchLink, { passive: true });
+        document.addEventListener('touchstart', prefetchLink, { passive: true });
     })();
 </script>
 {% block extra_js %}{% endblock %}

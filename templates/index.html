@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block extra_head %}
+{% if lead_chart %}
 <script src="/static/echarts.common.min.js" defer></script>
 <script src="/static/charts.js" defer></script>
+{% endif %}
 {% endblock %}
 
 {% block content %}

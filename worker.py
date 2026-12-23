@@ -202,6 +202,20 @@ class MeridianWorker:
         except Exception as b_err:
             backup_res = {"status": "error", "reason": str(b_err)[:180]}
 
+        # Phase 22: Pre-warm top 5 bilateral Compare pairs in SQLite api_cache so visitors never wait
+        try:
+            import os as _os
+            if _os.getenv("MERIDIAN_TESTING", "").strip() != "1" and not skip_harvest and not getattr(self, "_compare_warmed", False):
+                import tools
+                for pair_a, pair_b in (("IND", "USA"), ("IND", "CHN"), ("USA", "CHN"), ("EUR", "RUS"), ("IND", "EUR")):
+                    try:
+                        tools.build_country_comparison(pair_a, pair_b, fetch_live=True, db_path=self.db_path)
+                    except Exception:
+                        pass
+                self._compare_warmed = True
+        except Exception:
+            pass
+
         with self._lock:
             self._cycles_completed += 1
             self._last_cycle_at = utc_now_iso()

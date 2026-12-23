@@ -9,7 +9,10 @@ const DEFAULT_ORIGIN = "https://ravi486chauhan-extrovertnerd-geo.hf.space";
 
 function cacheTtlForPath(pathname) {
   if (pathname.startsWith("/static/") || pathname.startsWith("/og/")) {
-    return 86400; // 24h for bundled GeoJSON, slim ECharts, CSS, OG SVG cards
+    return 604800; // 7 days for immutable static assets & OG PNG cards
+  }
+  if (pathname === "/compare" || pathname.startsWith("/compare/")) {
+    return 600; // 10 min for heavy multi-API bilateral comparison pages
   }
   if (
     pathname === "/sitemap.xml" ||
@@ -29,9 +32,12 @@ function cacheTtlForPath(pathname) {
     return 0; // Never cache health, admin, or dynamic watcher API
   }
   if (pathname.startsWith("/api/v1/charts/")) {
-    return 600; // 10m for chart CSV/JSON exports
+    return 1800; // 30m for chart CSV/JSON exports
   }
-  return 60; // 60s edge cache for /, /brief/*, /daily, /map, /compare, /country/*
+  if (pathname === "/") {
+    return 120; // 2m edge cache for live homepage
+  }
+  return 300; // 5m edge cache for /brief/*, /daily, /map, /country/*
 }
 
 function buildOriginHeaders(request, originHost, edgeUrl) {
@@ -75,8 +81,8 @@ function rewriteResponseHeaders(origResp, originHost, edgeUrl, cacheStatus, ttl)
     headers.set(
       "Cache-Control",
       ttl >= 86400
-        ? `public, max-age=${ttl}, stale-while-revalidate=86400`
-        : `public, max-age=${ttl}, s-maxage=${ttl}, stale-while-revalidate=${ttl * 2}`
+        ? `public, max-age=${ttl}, immutable`
+        : `public, max-age=${ttl}, s-maxage=${ttl}, stale-while-revalidate=${ttl * 6}`
     );
   } else {
     headers.set("Cache-Control", "no-store");
@@ -121,12 +127,14 @@ export default {
     }
 
     // 2. Stream request directly to Hugging Face Space origin (no full-body buffering)
+    // Normalize cacheable HEAD -> GET to origin so FastAPI @app.get routes populate the edge cache cleanly
+    const originMethod = isCacheable && method === "HEAD" ? "GET" : method;
     const init = {
-      method,
+      method: originMethod,
       headers: buildOriginHeaders(request, originUrl.host, edgeUrl),
       redirect: "manual",
     };
-    if (method !== "GET" && method !== "HEAD") {
+    if (originMethod !== "GET" && originMethod !== "HEAD") {
       init.body = request.body;
     }
 

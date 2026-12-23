@@ -11,7 +11,7 @@ import sqlite3
 import threading
 import urllib.parse
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import config as _cfg
 
@@ -268,6 +268,15 @@ def utc_now_iso() -> str:
 # ---------------------------------------------------------------------------
 # SQLite WAL + FTS5 Connection & Schema Initialization
 # ---------------------------------------------------------------------------
+_INIT_LOCK = threading.Lock()
+_INITIALIZED_DBS: Set[Tuple[str, int]] = set()
+
+
+def reset_init_db_cache() -> None:
+    with _INIT_LOCK:
+        _INITIALIZED_DBS.clear()
+
+
 def get_db_connection(db_path: str = "") -> sqlite3.Connection:
     target = _cfg.get_db_path(db_path)
     parent = os.path.dirname(os.path.abspath(target))
@@ -278,18 +287,31 @@ def get_db_connection(db_path: str = "") -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys=ON;")
     conn.execute("PRAGMA busy_timeout=15000;")
     try:
-        conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA temp_store=MEMORY;")
+        conn.execute("PRAGMA cache_size=-16000;")
     except sqlite3.OperationalError:
         pass
     return conn
 
 
-def init_db(db_path: str = "") -> str:
-    """Initializes the Meridian SQLite schema (WAL + FTS5 + triggers) idempotently."""
+def init_db(db_path: str = "", *, force: bool = False) -> str:
+    """Initializes the Meridian SQLite schema (WAL + FTS5 + triggers) idempotently (memoized per file inode)."""
     target = _cfg.get_db_path(db_path)
+    abs_target = os.path.abspath(target)
+    if not force:
+        try:
+            st = os.stat(abs_target)
+            if st.st_size > 0 and (abs_target, int(st.st_ino)) in _INITIALIZED_DBS:
+                return target
+        except OSError:
+            pass
     conn = get_db_connection(target)
     try:
+        try:
+            conn.execute("PRAGMA journal_mode=WAL;")
+        except sqlite3.OperationalError:
+            pass
         cur = conn.cursor()
 
         cur.execute("""
@@ -577,6 +599,12 @@ def init_db(db_path: str = "") -> str:
         conn.commit()
     finally:
         conn.close()
+    try:
+        st = os.stat(abs_target)
+        with _INIT_LOCK:
+            _INITIALIZED_DBS.add((abs_target, int(st.st_ino)))
+    except OSError:
+        pass
     return target
 
 

@@ -37,6 +37,7 @@ except ImportError:
     spaces = _LocalSpacesShim()
 
 from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, Query, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -56,6 +57,30 @@ import worker as _worker_mod
 # Deduplicated silent on-visit auto-enrichment tracker
 _AUTO_ENRICH_LOCK = threading.Lock()
 _AUTO_ENRICH_INFLIGHT: Set[int] = set()
+
+# Lightweight in-process TTL cache for read-heavy computed payloads (bypassed in MERIDIAN_TESTING=1)
+_MEM_CACHE_LOCK = threading.Lock()
+_MEM_CACHE: Dict[str, Any] = {}
+
+
+def _mem_cached(key: str, ttl_sec: float, builder):
+    if os.getenv("MERIDIAN_TESTING", "").strip() == "1":
+        return builder()
+    now = time.monotonic()
+    with _MEM_CACHE_LOCK:
+        hit = _MEM_CACHE.get(key)
+        if hit is not None and hit[0] > now:
+            return hit[1]
+    val = builder()
+    with _MEM_CACHE_LOCK:
+        if len(_MEM_CACHE) > 256:
+            expired = [k for k, v in _MEM_CACHE.items() if v[0] <= now]
+            for k in expired:
+                _MEM_CACHE.pop(k, None)
+            if len(_MEM_CACHE) > 256:
+                _MEM_CACHE.clear()
+        _MEM_CACHE[key] = (now + ttl_sec, val)
+    return val
 
 
 def _public_base_url(request: Request) -> str:
@@ -141,6 +166,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Meridian Geopolitical Intelligence", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 static_dir = os.path.join(_cfg.BASE_DIR, "static")
 templates_dir = os.path.join(_cfg.BASE_DIR, "templates")
@@ -180,6 +206,8 @@ async def security_headers_middleware(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     if not is_embed and not in_hf_space:
         response.headers["X-Frame-Options"] = "DENY"
+    if request.url.path.startswith("/static/") and response.status_code == 200:
+        response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     return response
 
 
@@ -236,15 +264,18 @@ def _home_pulse_summary(dossiers: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def _global_stats() -> Dict[str, int]:
-    conn = db.get_db_connection()
-    try:
-        d_cnt = int(conn.execute("SELECT COUNT(*) FROM dossiers WHERE status = 'active'").fetchone()[0])
-        a_cnt = int(conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0])
-        f_cnt = int(conn.execute("SELECT COUNT(*) FROM dossier_facts").fetchone()[0])
-        w_cnt = int(conn.execute("SELECT COUNT(*) FROM watched_urls WHERE active = 1").fetchone()[0])
-        return {"dossiers": d_cnt, "articles": a_cnt, "facts": f_cnt, "watched_urls": w_cnt}
-    finally:
-        conn.close()
+    def _build():
+        conn = db.get_db_connection()
+        try:
+            d_cnt = int(conn.execute("SELECT COUNT(*) FROM dossiers WHERE status = 'active'").fetchone()[0])
+            a_cnt = int(conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0])
+            f_cnt = int(conn.execute("SELECT COUNT(*) FROM dossier_facts").fetchone()[0])
+            w_cnt = int(conn.execute("SELECT COUNT(*) FROM watched_urls WHERE active = 1").fetchone()[0])
+            return {"dossiers": d_cnt, "articles": a_cnt, "facts": f_cnt, "watched_urls": w_cnt}
+        finally:
+            conn.close()
+
+    return _mem_cached("global_stats", 30.0, _build)
 
 
 def _format_chart_row(row: Dict[str, Any]) -> Dict[str, Any]:
@@ -517,7 +548,7 @@ def home_page(
             for d in dossiers[:6]
         ]
     else:
-        live_wire = tools.build_live_wire_items(limit=6)
+        live_wire = _mem_cached("live_wire_6", 60.0, lambda: tools.build_live_wire_items(limit=6))
     return templates.TemplateResponse(
         request,
         "index.html",
@@ -533,7 +564,7 @@ def home_page(
             "q": q.strip(),
             "pillars": _cfg.PILLARS,
             "live_wire": live_wire,
-            "world_pulse": tools.build_world_pulse_bar(),
+            "world_pulse": _mem_cached("world_pulse", 90.0, tools.build_world_pulse_bar),
             "regions_summary": hubs.get_region_summary(),
             "top_countries": hubs.get_country_index()[:8],
             "dossiers": dossiers,
@@ -1150,8 +1181,14 @@ def api_country_hub(iso3: str):
 
 
 def _render_compare_response(request: Request, iso_a: str, iso_b: str) -> HTMLResponse:
-    comp = tools.build_country_comparison(
-        iso_a, iso_b, fetch_live=(os.getenv("MERIDIAN_TESTING", "").strip() != "1")
+    ca = str(iso_a or "IND").strip().upper()
+    cb = str(iso_b or "USA").strip().upper()
+    comp = _mem_cached(
+        f"cmp:{ca}:{cb}",
+        600.0,
+        lambda: tools.build_country_comparison(
+            ca, cb, fetch_live=(os.getenv("MERIDIAN_TESTING", "").strip() != "1")
+        ),
     )
     all_countries = sorted(
         [(iso, str(m["name"]), tools.country_slug(iso)) for iso, m in _cfg.COUNTRY_REGISTRY.items()],
@@ -1193,7 +1230,7 @@ def world_map_page(request: Request):
         "map.html",
         {
             "active_nav": "map",
-            "map_data": tools.build_world_map_data(),
+            "map_data": _mem_cached("world_map", 180.0, tools.build_world_map_data),
             "stats": _global_stats(),
         },
     )
@@ -1239,7 +1276,7 @@ def daily_digest_page(request: Request):
         "daily.html",
         {
             "active_nav": "daily",
-            "digest": tools.build_daily_digest(limit=5),
+            "digest": _mem_cached("daily_digest_5", 180.0, lambda: tools.build_daily_digest(limit=5)),
             "stats": _global_stats(),
         },
     )
