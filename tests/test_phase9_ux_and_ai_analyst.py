@@ -212,16 +212,16 @@ class TestPhase9UXAndAIAnalyst(unittest.TestCase):
             smode = conn.execute("SELECT synthesis_mode FROM dossiers WHERE id = ?", (did,)).fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(smode, "qwen2.5-3b")
+        self.assertEqual(smode, "qwen3-4b")
 
-        # Verify Cycle 3 does NOT downgrade an already-upgraded qwen2.5-3b brief back to deterministic
+        # Verify Cycle 3 does NOT downgrade an already-upgraded qwen3-4b brief back to deterministic
         wk.run_cycle_once(skip_harvest=True, skip_facts=True)
         conn = db.get_db_connection(self.db_path)
         try:
             smode_after = conn.execute("SELECT synthesis_mode FROM dossiers WHERE id = ?", (did,)).fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(smode_after, "qwen2.5-3b")
+        self.assertEqual(smode_after, "qwen3-4b")
 
 
 if __name__ == "__main__":

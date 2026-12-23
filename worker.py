@@ -161,7 +161,7 @@ class MeridianWorker:
                         stats["cross_verified"] += 1
                 except Exception:
                     pass
-            if str(row["synthesis_mode"] or "") != "qwen2.5-3b":
+            if str(row["synthesis_mode"] or "") not in ("qwen3-4b", "qwen2.5-3b"):
                 s_res = synthesizer.synthesize_dossier(
                     did, db_path=self.db_path, runtime=self.runtime, allow_zerogpu=False
                 )
@@ -208,7 +208,7 @@ class MeridianWorker:
                             WHERE d.status = 'active'
                               AND d.impact_score >= 60
                               AND (
-                                  COALESCE(d.synthesis_mode, 'deterministic') != 'qwen2.5-3b'
+                                  COALESCE(d.synthesis_mode, 'deterministic') != 'qwen3-4b'
                                   OR COALESCE(da.analysis_mode, '') != 'zerogpu-deep'
                               )
                             ORDER BY d.impact_score DESC, d.source_count DESC, d.event_date DESC
@@ -221,11 +221,11 @@ class MeridianWorker:
                     for urow in upgrade_rows:
                         udid = int(urow["id"])
                         upgraded_this = False
-                        if str(urow["synthesis_mode"] or "") != "qwen2.5-3b":
+                        if str(urow["synthesis_mode"] or "") != "qwen3-4b":
                             sr = synthesizer.synthesize_dossier(
                                 udid, db_path=self.db_path, runtime=self.runtime, allow_zerogpu=True
                             )
-                            if sr.get("synthesis_mode") == "qwen2.5-3b":
+                            if sr.get("synthesis_mode") in ("qwen3-4b", "qwen2.5-3b"):
                                 upgraded_this = True
                         if str(urow["deep_mode"] or "") != "zerogpu-deep":
                             dr = deep_analysis.generate_deep_analysis(

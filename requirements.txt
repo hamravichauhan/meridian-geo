@@ -10,7 +10,7 @@ openpyxl>=3.1.5,<4.0.0
 pillow>=10.0.0,<14.0.0
 huggingface_hub>=0.26.0,<3.0.0
 httpx>=0.27.0,<1.0.0
-transformers>=4.46.0,<6.0.0
+transformers>=4.51.0,<6.0.0
 accelerate>=1.0.0,<2.0.0
 # Optional CPU GGUF runtime (for pure-CPU Docker spaces without ZeroGPU):
 # llama-cpp-python>=0.3.0

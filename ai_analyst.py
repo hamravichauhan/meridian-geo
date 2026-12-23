@@ -15,6 +15,7 @@ Runs `Qwen/Qwen2.5-3B-Instruct` on Hugging Face ZeroGPU (`@spaces.GPU`) with:
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from datetime import datetime, timezone
@@ -33,7 +34,8 @@ except ImportError:
 
     spaces = _LocalSpacesShim()
 
-ZEROGPU_MODEL_ID = os.getenv("MERIDIAN_ZEROGPU_MODEL_ID", "Qwen/Qwen2.5-3B-Instruct")
+ZEROGPU_MODEL_ID = os.getenv("MERIDIAN_ZEROGPU_MODEL_ID", "Qwen/Qwen3-4B-Instruct-2507")
+_THINK_TAG_RE = re.compile(r"<think>.*?</think>\s*", re.DOTALL | re.IGNORECASE)
 
 _MODEL: Any = None
 _TOKENIZER: Any = None
@@ -290,6 +292,7 @@ def _generate_one(model: Any, tokenizer: Any, device: str, system_prompt: str, u
         )
     new_tokens = outputs[0][input_len:]
     text = str(tokenizer.decode(new_tokens, skip_special_tokens=True) or "").strip()
+    text = _THINK_TAG_RE.sub("", text).strip()
     return text or None
 
 
@@ -454,12 +457,15 @@ def ask_dossier_analyst(
             (dossier_id, cache_key),
         ).fetchone()
         if cached and cached["answer_text"]:
-            return {
-                "answer": str(cached["answer_text"]),
-                "model": str(cached["model_name"]),
-                "cached": True,
-                "numbers_stripped": 0,
-            }
+            cached_model = str(cached["model_name"] or "")
+            # Refresh stale cached answers automatically when upgraded to a newer ZeroGPU model
+            if (not is_zerogpu_ai_enabled()) or cached_model == ZEROGPU_MODEL_ID:
+                return {
+                    "answer": str(cached["answer_text"]),
+                    "model": cached_model,
+                    "cached": True,
+                    "numbers_stripped": 0,
+                }
 
         facts = [
             dict(r)

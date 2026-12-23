@@ -493,7 +493,7 @@ def _global_stats() -> Dict[str, int]:
             a_cnt = int(conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0])
             f_cnt = int(conn.execute("SELECT COUNT(*) FROM dossier_facts").fetchone()[0])
             w_cnt = int(conn.execute("SELECT COUNT(*) FROM watched_urls WHERE active = 1").fetchone()[0])
-            ai_d = int(conn.execute("SELECT COUNT(*) FROM dossiers WHERE status = 'active' AND synthesis_mode = 'qwen2.5-3b'").fetchone()[0])
+            ai_d = int(conn.execute("SELECT COUNT(*) FROM dossiers WHERE status = 'active' AND synthesis_mode IN ('qwen3-4b', 'qwen2.5-3b')").fetchone()[0])
             ai_deep = int(conn.execute("SELECT COUNT(*) FROM dossier_deep_analysis WHERE analysis_mode = 'zerogpu-deep'").fetchone()[0])
             return {
                 "dossiers": d_cnt,
@@ -941,7 +941,7 @@ def brief_detail_page(request: Request, slug: str, background_tasks: BackgroundT
         "verification_status": ver_stat,
         "verification_label": "Verified · 0 Hallucinations" if ver_stat == "verified" else "Verified (Ungrounded Claims Stripped)",
         "synthesis_mode": synth_mode,
-        "synthesis_label": "Qwen2.5-3B Grounded" if synth_mode == "qwen2.5-3b" else "Rule-Verified Brief",
+        "synthesis_label": "AI Grounded Brief" if synth_mode in ("qwen3-4b", "qwen2.5-3b") else "Rule-Verified Brief",
         "brief_bullets": _safe_json_loads(d.get("brief_bullets_json"), []),
         "confirmed": _safe_json_loads(d.get("confirmed_json"), []),
         "unverified": _safe_json_loads(d.get("unverified_json"), []),

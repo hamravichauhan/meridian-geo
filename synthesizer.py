@@ -468,7 +468,7 @@ def synthesize_dossier(
                 llm_out = _extract_json_object(raw_txt or "")
                 if isinstance(llm_out, dict):
                     candidate = llm_out
-                    mode = "qwen2.5-3b"
+                    mode = "qwen3-4b"
         except Exception:
             pass
 
@@ -485,7 +485,7 @@ def synthesize_dossier(
     )
 
     # Safety backfill: if LLM bullets were stripped down below 2, pad from deterministic verified bullets
-    if mode == "qwen2.5-3b" and len(verified["brief_bullets"]) < 2:
+    if mode in ("qwen3-4b", "qwen2.5-3b") and len(verified["brief_bullets"]) < 2:
         det_verified, _, _ = verifier.verify_dossier_payload(det_fallback, facts, articles)
         for b in det_verified["brief_bullets"]:
             if b not in verified["brief_bullets"]:
