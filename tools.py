@@ -727,12 +727,12 @@ def build_og_png_card(dossier: Dict[str, Any], top_metric: str = "") -> bytes:
     from PIL import Image, ImageDraw
 
     W, H = 1200, 630
-    img = Image.new("RGB", (W, H), (15, 15, 14))
+    img = Image.new("RGB", (W, H), (15, 19, 24))
     draw = ImageDraw.Draw(img)
 
-    # Top accent bar + inner card frame
-    draw.rectangle([(0, 0), (W, 8)], fill=(232, 93, 42))
-    draw.rectangle([(44, 44), (W - 44, H - 44)], fill=(23, 23, 21), outline=(47, 51, 44), width=2)
+    # Top accent bar + inner Midnight Slate card frame
+    draw.rectangle([(0, 0), (W, 8)], fill=(217, 79, 38))
+    draw.rectangle([(44, 44), (W - 44, H - 44)], fill=(22, 28, 36), outline=(40, 50, 64), width=2)
 
     f_brand = _load_pil_font(20, bold=True)
     f_meta = _load_pil_font(18, bold=False)

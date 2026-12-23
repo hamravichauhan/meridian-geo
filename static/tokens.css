@@ -5,21 +5,21 @@
    ========================================================================== */
 
 :root {
-  /* Surface & Ink (Light Theme) */
-  --paper: #f7f7f4;
-  --white: #fdfdfb;
-  --surface-subtle: #efefe9;
-  --ink: #171916;
-  --muted: #4b4e46;        /* ~7.8:1 on --paper, ~8.2:1 on --white */
-  --subtle: #575a52;       /* ~6.4:1 on --paper, ~6.8:1 on --white */
-  --line: #d6d7cf;
-  --line-strong: #9fa297;
+  /* Surface & Ink (Light Theme — Warm Parchment + Diplomatic Ink) */
+  --paper: #f3efe6;
+  --white: #ffffff;
+  --surface-subtle: #eae4d8;
+  --ink: #121820;          /* ~15.5:1 on --paper, ~17.8:1 on --white */
+  --muted: #4a5058;        /* ~7.1:1 on --paper, ~8.1:1 on --white */
+  --subtle: #565d66;       /* ~5.8:1 on --paper, ~6.6:1 on --white */
+  --line: #d8d2c5;
+  --line-strong: #9b9589;
 
-  /* Accent (Sparingly: primary CTA & active state only) */
-  --accent: #e85d35;
+  /* Accent (Signature Burnt Vermilion — sparingly for primary CTA & active states) */
+  --accent: #d94f26;
   --accent-dark: #b8401b;  /* 5.2:1 with #ffffff text */
-  --accent-hover: #9c3515;
-  --accent-text: #b8401b;  /* 4.9:1 on --paper, 5.2:1 on --white */
+  --accent-hover: #993314;
+  --accent-text: #a83816;  /* ~5.6:1 on --paper, ~6.4:1 on --white */
 
   /* Semantic Status Colors (WCAG AA on light surfaces) */
   --kept: #14693b;
@@ -66,26 +66,27 @@
 }
 
 [data-theme="dark"] {
-  --paper: #131412;
-  --white: #1b1d1a;
-  --surface-subtle: #232621;
-  --ink: #e8e8e2;
-  --muted: #b8bbb2;        /* ~8.7:1 on --white, ~9.5:1 on --paper */
-  --subtle: #9da096;       /* ~6.4:1 on --white, ~7.0:1 on --paper */
-  --line: #2f332c;
-  --line-strong: #53584e;
+  /* Midnight Slate Dark Theme (High-Contrast Charts & Map Clarity) */
+  --paper: #0f1318;
+  --white: #161c24;
+  --surface-subtle: #1e2631;
+  --ink: #ecebe6;          /* ~15.7:1 on --paper, ~14.4:1 on --white */
+  --muted: #a7b1be;        /* ~8.5:1 on --paper, ~7.8:1 on --white */
+  --subtle: #8f9aa8;       /* ~6.4:1 on --paper, ~5.8:1 on --white */
+  --line: #283240;
+  --line-strong: #4a586b;
 
-  --accent: #ee7450;
+  --accent: #f0744d;
   --accent-dark: #b8401b;  /* 5.2:1 with #ffffff text */
   --accent-hover: #d14d24;
-  --accent-text: #f58c6c;  /* ~7.0:1 on --white */
+  --accent-text: #f69272;  /* ~7.3:1 on --white */
 
   --kept: #52c985;
   --broken: #f0766b;
   --partial: #e5a94c;
   --delayed: #ed9c52;
   --disputed: #b4bcb4;
-  --watching-bar: #3d4139;
+  --watching-bar: #323e4f;
   color-scheme: dark;
 }
 
