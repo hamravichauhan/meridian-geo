@@ -62,7 +62,17 @@
 
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                 <button type="button" id="listenBriefBtn" class="btn sm">Listen ({{ read_minutes }} min)</button>
-                <button type="button" id="copySocialBtn" class="btn sm primary">Copy X / LinkedIn Post</button>
+                <details class="more-menu" id="briefShareMenu">
+                    <summary class="btn sm primary">Share &#9662;</summary>
+                    <div class="more-menu-panel" role="menu">
+                        <a href="https://wa.me/?text={{ (dossier.title ~ ' — ' ~ canonical_url) | urlencode }}" target="_blank" rel="noopener noreferrer" class="more-menu-item" role="menuitem">Share on WhatsApp &nearr;</a>
+                        <a href="https://twitter.com/intent/tweet?text={{ dossier.title | urlencode }}&amp;url={{ canonical_url | urlencode }}" target="_blank" rel="noopener noreferrer" class="more-menu-item" role="menuitem">Share on X &nearr;</a>
+                        <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ canonical_url | urlencode }}" target="_blank" rel="noopener noreferrer" class="more-menu-item" role="menuitem">Share on LinkedIn &nearr;</a>
+                        <button type="button" id="copyLinkBtn" class="more-menu-item" role="menuitem">Copy Link</button>
+                        <button type="button" id="copySocialBtn" class="more-menu-item" role="menuitem">Copy X / LinkedIn Post</button>
+                        <a href="/og/{{ dossier.slug }}.png" download="meridian-{{ dossier.slug }}.png" class="more-menu-item" role="menuitem">Download Card (PNG)</a>
+                    </div>
+                </details>
                 <details class="more-menu" id="briefMoreMenu">
                     <summary class="btn sm">More &#9662;</summary>
                     <div class="more-menu-panel" role="menu">
@@ -1057,6 +1067,16 @@
                 });
             }
         } catch (err) {}
+    }
+
+    var copyLinkBtn = document.getElementById('copyLinkBtn');
+    if (copyLinkBtn) {
+        copyLinkBtn.addEventListener('click', function () {
+            navigator.clipboard.writeText(window.location.href).then(function () {
+                copyLinkBtn.textContent = 'Link Copied!';
+                setTimeout(function () { copyLinkBtn.textContent = 'Copy Link'; }, 2000);
+            });
+        });
     }
 
     // 3. Ask Meridian Analyst

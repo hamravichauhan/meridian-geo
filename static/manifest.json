@@ -1,0 +1,19 @@
+{
+  "name": "Meridian — Independent Geopolitical Intelligence",
+  "short_name": "Meridian",
+  "description": "Verified geopolitical intelligence briefs with live official economic data, interactive maps, and bilateral comparisons.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3efe6",
+  "theme_color": "#b8401b",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

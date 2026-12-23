@@ -15,7 +15,7 @@
         {% for wp in world_pulse[:4] %}
         <a href="{{ wp.url }}" class="calm-pulse-item">
             <span>{{ wp.label }}</span>
-            <strong>{{ wp.value }}</strong>
+            <strong>{{ wp.value }}</strong>{% if wp.delta %}<span class="mono" style="font-size:10.5px; color:{% if wp.delta.startswith('+') %}var(--ok){% else %}var(--accent){% endif %};">{{ wp.delta }}</span>{% endif %}
         </a>
         {% endfor %}
     </div>

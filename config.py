@@ -164,7 +164,7 @@ TECH_GEO_KEYWORDS = (
 )
 
 # ---------------------------------------------------------------------------
-# Live-Verified Tier-1 Official & Multi-Region RSS Feeds (46 Verified 200 OK)
+# Live-Verified Tier-1 Official & Multi-Region RSS Feeds (50 Verified 200 OK)
 # ---------------------------------------------------------------------------
 RSS_FEEDS: List[Dict[str, object]] = [
     # Tier-1 Official Bodies, Central Banks & Multilaterals (12 feeds)
@@ -186,7 +186,11 @@ RSS_FEEDS: List[Dict[str, object]] = [
     {"name": "War on the Rocks", "url": "https://warontherocks.com/feed/", "tier": 2, "region": "US", "default_pillar": "defense"},
     {"name": "Foreign Policy", "url": "https://foreignpolicy.com/feed/", "tier": 2, "region": "US", "default_pillar": "defense"},
     {"name": "Supply Chain Dive", "url": "https://www.supplychaindive.com/feeds/news/", "tier": 2, "region": "US", "default_pillar": "trade"},
-    {"name": "MercoPress", "url": "https://en.mercopress.com/rss/", "tier": 2, "region": "AMERICAS", "default_pillar": "trade"},
+    {"name": "Buenos Aires Herald", "url": "https://buenosairesherald.com/feed", "tier": 2, "region": "AMERICAS", "default_pillar": "trade"},
+    {"name": "Foreign Affairs", "url": "https://www.foreignaffairs.com/rss.xml", "tier": 2, "region": "GLOBAL", "default_pillar": "defense"},
+    {"name": "Atlantic Council", "url": "https://www.atlanticcouncil.org/feed/", "tier": 2, "region": "US", "default_pillar": "defense"},
+    {"name": "Crisis Group", "url": "https://www.crisisgroup.org/rss.xml", "tier": 2, "region": "GLOBAL", "default_pillar": "defense"},
+    {"name": "Breaking Defense", "url": "https://breakingdefense.com/feed/", "tier": 2, "region": "US", "default_pillar": "defense"},
     # India & Indo-Pacific (11 feeds)
     {"name": "The Hindu International", "url": "https://www.thehindu.com/news/international/feeder/default.rss", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "defense"},
     {"name": "Indian Express World", "url": "https://indianexpress.com/section/world/feed/", "tier": 2, "region": "INDO_PACIFIC", "default_pillar": "defense"},

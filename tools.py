@@ -992,12 +992,131 @@ def build_live_wire_items(limit: int = 6, db_path: str = "") -> List[Dict[str, A
     return items
 
 
+def refresh_live_macro_pulse(db_path: str = "", timeout: int = 8) -> List[Dict[str, str]]:
+    """
+    Fetches live daily macro tickers (Brent Crude, Gold, USD/INR, US 10Y Yield) from free,
+    no-key public feeds (Frankfurter ECB FX + Yahoo Finance v8 chart JSON) and persists them
+    into SQLite `api_cache` so homepage renders read them in <1ms with zero live HTTP calls.
+    """
+    import requests as _req
+    from connectors import cache_set
+
+    tiles: Dict[str, Dict[str, str]] = {}
+    hdr = {"User-Agent": "Mozilla/5.0 (compatible; Meridian/1.0)"}
+
+    def _fetch_yahoo_quote(symbol: str) -> Optional[Tuple[float, float]]:
+        try:
+            url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5d&interval=1d"
+            r = _req.get(url, headers=hdr, timeout=timeout)
+            if r.status_code != 200:
+                return None
+            meta = (r.json().get("chart", {}).get("result") or [{}])[0].get("meta") or {}
+            price = meta.get("regularMarketPrice")
+            prev = meta.get("chartPreviousClose") or meta.get("previousClose")
+            if price is None:
+                return None
+            p_f = float(price)
+            pct = ((p_f - float(prev)) / float(prev) * 100.0) if prev and float(prev) > 0 else 0.0
+            return p_f, pct
+        except Exception:
+            return None
+
+    brent = _fetch_yahoo_quote("BZ=F")
+    if brent:
+        p, pct = brent
+        tiles["brent"] = {
+            "label": "Brent Oil",
+            "value": f"${p:.2f}",
+            "delta": f"{pct:+.1f}%" if abs(pct) >= 0.05 else "",
+            "sub": "Live Daily",
+            "url": "/?pillar=energy",
+        }
+
+    gold = _fetch_yahoo_quote("GC=F")
+    if gold:
+        p, pct = gold
+        tiles["gold"] = {
+            "label": "Gold",
+            "value": f"${p:,.0f}",
+            "delta": f"{pct:+.1f}%" if abs(pct) >= 0.05 else "",
+            "sub": "Live Daily",
+            "url": "/?pillar=energy",
+        }
+
+    try:
+        fx_r = _req.get(
+            "https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR,EUR",
+            headers=hdr,
+            timeout=timeout,
+        )
+        if fx_r.status_code == 200:
+            fx_data = fx_r.json()
+            rates = fx_data.get("rates") or {}
+            fx_date = str(fx_data.get("date") or "ECB FX")
+            if rates.get("INR"):
+                tiles["usdinr"] = {
+                    "label": "USD / INR",
+                    "value": f"₹{float(rates['INR']):.2f}",
+                    "delta": "",
+                    "sub": fx_date,
+                    "url": "/compare/india-vs-united-states",
+                }
+            if rates.get("EUR"):
+                eur_usd = 1.0 / float(rates["EUR"]) if float(rates["EUR"]) > 0 else 0.0
+                if eur_usd > 0:
+                    tiles["eurusd"] = {
+                        "label": "EUR / USD",
+                        "value": f"${eur_usd:.3f}",
+                        "delta": "",
+                        "sub": fx_date,
+                        "url": "/compare/united-states-vs-european-union",
+                    }
+    except Exception:
+        pass
+
+    us10y = _fetch_yahoo_quote("%5ETNX")
+    if us10y:
+        p, pct = us10y
+        tiles["us10y"] = {
+            "label": "US 10Y",
+            "value": f"{p:.2f}%",
+            "delta": "",
+            "sub": "Treasury",
+            "url": "/?pillar=sanctions",
+        }
+
+    ordered = [tiles[k] for k in ("brent", "gold", "usdinr", "us10y", "eurusd") if k in tiles]
+    if ordered:
+        cache_set(
+            "live_macro_pulse",
+            "macro_pulse",
+            ordered,
+            "https://api.frankfurter.dev/v1/latest",
+            ttl_hours=6,
+            db_path=db_path,
+        )
+    return ordered
+
+
 def build_world_pulse_bar(db_path: str = "") -> List[Dict[str, str]]:
     """
-    Zero-latency (<2ms) live macro bar read strictly from already-stored official facts & api_cache.
-    Returns up to 5 verified macro/chokepoint tiles so the homepage opens like a Bloomberg/FT desk.
+    Zero-latency (<2ms) live macro bar read strictly from SQLite api_cache (live daily markets)
+    + stored official facts, returning up to 5 verified macro/chokepoint tiles.
     """
+    from connectors import cache_get
+
     db.init_db(db_path)
+    live_entry = cache_get("live_macro_pulse", db_path=db_path)
+    live_cached = live_entry[0] if isinstance(live_entry, tuple) and live_entry else None
+    live_tiles: List[Dict[str, str]] = []
+    if isinstance(live_cached, list):
+        for item in live_cached[:4]:
+            if isinstance(item, dict) and item.get("label") and item.get("value"):
+                live_tiles.append(item)
+
+    if len(live_tiles) >= 4:
+        return live_tiles[:4]
+
     conn = db.get_db_connection(db_path)
     try:
         fact_rows = conn.execute(
@@ -1063,7 +1182,13 @@ def build_world_pulse_bar(db_path: str = "") -> List[Dict[str, str]]:
             }
 
     order = ("brent", "usdinr", "usdeur", "hormuz", "mandeb", "trade_top")
-    return [found[k] for k in order if k in found][:5]
+    existing_labels = {t["label"].lower() for t in live_tiles}
+    for k in order:
+        if k in found and found[k]["label"].lower() not in existing_labels:
+            live_tiles.append(found[k])
+        if len(live_tiles) >= 4:
+            break
+    return live_tiles[:4]
 
 
 def build_inline_sparkline_svg(series_json: str) -> Optional[Dict[str, str]]:

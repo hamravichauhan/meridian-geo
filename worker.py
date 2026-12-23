@@ -262,6 +262,16 @@ class MeridianWorker:
         except Exception as b_err:
             backup_res = {"status": "error", "reason": str(b_err)[:180]}
 
+        # Phase 29: Refresh live daily macro market pulse (Brent Oil, Gold, USD/INR, US 10Y)
+        try:
+            import os as _os
+            if _os.getenv("MERIDIAN_TESTING", "").strip() != "1" and not skip_harvest:
+                import tools
+                pulse_tiles = tools.refresh_live_macro_pulse(db_path=self.db_path)
+                stats["macro_pulse_tiles"] = len(pulse_tiles)
+        except Exception:
+            pass
+
         # Phase 22: Pre-warm top 5 bilateral Compare pairs in SQLite api_cache so visitors never wait
         try:
             import os as _os

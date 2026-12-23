@@ -1245,6 +1245,44 @@ def methodology_page(request: Request):
     )
 
 
+@app.get("/about", response_class=HTMLResponse)
+def about_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "about.html",
+        {"active_nav": "about", "stats": _global_stats()},
+    )
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "privacy.html",
+        {"active_nav": "privacy", "stats": _global_stats()},
+    )
+
+
+@app.get("/contact", response_class=HTMLResponse)
+def contact_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "contact.html",
+        {"active_nav": "contact", "stats": _global_stats()},
+    )
+
+
+@app.get("/manifest.json")
+def pwa_manifest():
+    manifest_path = os.path.join(_cfg.BASE_DIR, "static", "manifest.json")
+    with open(manifest_path, "r", encoding="utf-8") as fp:
+        return Response(
+            content=fp.read(),
+            media_type="application/manifest+json; charset=utf-8",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+
 # ---------------------------------------------------------------------------
 # JSON & CSV API Routes
 # ---------------------------------------------------------------------------
@@ -1640,6 +1678,7 @@ def sitemap_xml(request: Request):
         f"{base}/compare",
         f"{base}/countries",
         f"{base}/methodology",
+        f"{base}/about",
     ]
     # Programmatic SEO pages: all country hubs + top 30 bilateral comparison pairs
     for iso in sorted(_cfg.COUNTRY_REGISTRY.keys()):

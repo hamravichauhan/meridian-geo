@@ -12,6 +12,9 @@
     {% block og_extra %}<meta name="twitter:card" content="summary">{% endblock %}
     <meta name="twitter:title" content="{{ self.title() }}">
     <meta name="twitter:description" content="{{ self.meta_description() }}">
+    <meta name="theme-color" content="#f3efe6">
+    <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+    <link rel="manifest" href="/manifest.json">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&display=swap" media="print" onload="this.media='all'">
@@ -87,14 +90,17 @@
     <div class="shell" style="display:flex; flex-direction:column; gap:10px;">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
             <span class="mono">MERIDIAN — INDEPENDENT GEOPOLITICAL INTELLIGENCE</span>
-            <span class="mono" style="display:flex; gap:18px; flex-wrap:wrap;">
+            <span class="mono" style="display:flex; gap:16px; flex-wrap:wrap;">
                 <a href="/countries" style="text-decoration:underline;">All Countries</a>
                 <a href="/methodology" style="text-decoration:underline;">How We Fact-Check</a>
+                <a href="/about" style="text-decoration:underline;">About</a>
+                <a href="/privacy" style="text-decoration:underline;">Privacy</a>
+                <a href="/contact" style="text-decoration:underline;">Contact</a>
                 <a href="https://extrovertnerd.ravichauhanbhai26.workers.dev" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;">ExtrovertNerd &nearr;</a>
             </span>
         </div>
         <div class="mono muted trust-masthead" style="font-size:11.5px; border:none; padding:0; margin:0; background:transparent;">
-            Updated every 15 minutes from 46 global &amp; official feeds &middot; All numbers backed by World Bank, IMF, BIS &amp; WITS public datasets.
+            Updated every 15 minutes from 50 global &amp; official feeds &middot; All numbers backed by World Bank, IMF, BIS &amp; WITS public datasets.
         </div>
         <a href="/_internal/archive-dump" class="hp-trap" aria-hidden="true" tabindex="-1" rel="nofollow">Archive</a>
     </div>
