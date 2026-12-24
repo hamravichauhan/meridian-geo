@@ -226,6 +226,8 @@ input, select, textarea {
 .chip-strip {
   display: flex;
   gap: 8px;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -1522,5 +1524,279 @@ h1, .editorial-h1, .editorial-h2, .editorial-h3 {
   .chart-stage:not(.is-ready),
   .map-stage-loading {
     animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   Phase 30: Comprehensive Mobile Compatibility (320px - 740px Phones)
+   Zero horizontal overflow, 44px touch targets, no iOS input zoom, native-feel nav
+   ========================================================================== */
+
+.compare-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.compare-form select {
+  min-width: 180px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.mobile-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  border-top: 1px solid var(--line);
+  background: var(--white);
+}
+.mobile-tab-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 4px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  text-align: center;
+  white-space: nowrap;
+}
+.mobile-tab-link.active {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+@media (max-width: 740px) {
+  main#main-content {
+    padding-top: 16px !important;
+  }
+
+  /* Compact, collision-free mobile header */
+  .site-header {
+    position: static;
+  }
+  .nav-inner {
+    min-height: 54px;
+    gap: 10px;
+  }
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+  }
+  .brand-text {
+    font-size: 18px;
+  }
+  .brand small {
+    display: none;
+  }
+  .nav-actions {
+    gap: 6px;
+  }
+  .nav-actions .btn {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+
+  .brief-mode-bar {
+    top: 0;
+    margin: 18px 0 22px;
+  }
+
+  /* Calm Live Strip: 2x2 crisp macro grid + full-width Latest headline */
+  .calm-live-strip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 0 10px;
+    overflow-x: visible;
+  }
+  .calm-pulse-inline {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    width: 100%;
+    white-space: normal;
+  }
+  .calm-pulse-item {
+    justify-content: space-between;
+    padding: 5px 8px;
+    background: var(--white);
+    border: 1px solid var(--line);
+    font-size: 11px;
+    min-width: 0;
+  }
+  .calm-latest-inline {
+    width: 100%;
+    max-width: 100%;
+    gap: 6px;
+  }
+  .calm-latest-title {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* Tighter broadsheet typography & spacing for phones */
+  .editorial-h1 {
+    font-size: clamp(1.52rem, 6.2vw, 2.05rem);
+    line-height: 1.18;
+    max-width: none !important;
+    overflow-wrap: anywhere;
+  }
+  .editorial-h2 {
+    font-size: clamp(1.28rem, 5.2vw, 1.65rem);
+    line-height: 1.22;
+    overflow-wrap: anywhere;
+  }
+  .editorial-standfirst {
+    font-size: 1rem;
+    padding-left: 12px;
+  }
+  .edition-dateline {
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+  .broadsheet-lead {
+    padding: 0;
+  }
+  .broadsheet-story {
+    padding: 18px 0;
+  }
+  .data-frame,
+  .deep-block,
+  .ai-analyst-box,
+  .shock-box,
+  .story-map-card {
+    padding: 14px;
+  }
+
+  /* Charts & Maps sized comfortably for mobile screens */
+  .chart-stage {
+    height: 250px;
+    min-height: 220px;
+  }
+  .story-map-stage {
+    height: 190px;
+  }
+
+  /* Footer breathing room */
+  .site-footer {
+    margin-top: 38px;
+    padding: 22px 0 32px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Prevent iOS Safari zoom-on-focus on all inputs & selects */
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+
+  /* Fit all 3 Brief Reader Tabs cleanly side-by-side with zero horizontal clip */
+  .brief-mode-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    overflow-x: visible;
+  }
+  .brief-mode-tab {
+    justify-content: center;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 4px;
+    font-size: 12.5px;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+    min-height: 48px;
+  }
+  .brief-mode-count {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  /* Viewport-safe dropdown menus on phones */
+  .more-menu-panel {
+    min-width: 196px;
+    max-width: calc(100vw - 28px);
+  }
+  #briefShareMenu .more-menu-panel {
+    left: 0;
+    right: auto;
+  }
+  .more-menu-item {
+    min-height: 42px;
+    display: flex;
+    align-items: center;
+    font-size: 14px;
+  }
+
+  /* Ask Analyst form stacks cleanly */
+  #askAnalystForm {
+    flex-direction: column !important;
+  }
+  #askAnalystInput {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  #askAnalystSubmit {
+    width: 100%;
+  }
+
+  /* Compare Country selector fits 360px phones cleanly */
+  .compare-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+  .compare-form select {
+    min-width: 0;
+    width: 100%;
+    padding: 8px 6px;
+  }
+  .compare-form button[type="submit"] {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  /* Term tooltips render as readable bottom banner instead of clipping off screen */
+  .geo-term:hover::after,
+  .geo-term:focus::after {
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: 16px;
+    width: auto;
+    max-width: none;
+    z-index: 150;
+  }
+
+  /* Card calm footer wraps gracefully on narrow 360px screens */
+  .card-calm-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Command palette stays visible above phone keyboard */
+  .cmd-overlay {
+    padding: 12px 10px;
+  }
+  #cmdResults {
+    max-height: 55vh !important;
+  }
+
+  /* Story grids fit narrow screens without overflow */
+  .story-nums-grid,
+  .framing-grid,
+  .shock-outputs {
+    grid-template-columns: 1fr;
   }
 }

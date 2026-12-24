@@ -167,6 +167,8 @@
       },
     };
 
+    const isMobile = typeof window !== "undefined" && window.innerWidth <= 640;
+
     return {
       animation: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       backgroundColor: "transparent",
@@ -174,29 +176,31 @@
       textStyle: { fontFamily: p.sans, color: p.ink },
       tooltip: {
         trigger: "axis",
+        confine: true,
         axisPointer: { type: isBar ? "shadow" : "line", shadowStyle: { color: "rgba(128,128,128,0.08)" } },
         backgroundColor: p.white,
         borderColor: p.line,
         borderWidth: 1,
-        padding: [8, 12],
-        textStyle: { color: p.ink, fontFamily: p.mono, fontSize: 12 },
+        padding: isMobile ? [6, 9] : [8, 12],
+        textStyle: { color: p.ink, fontFamily: p.mono, fontSize: isMobile ? 11 : 12 },
         valueFormatter: function (v) {
           return fmtVal(v, unit, false);
         },
       },
       legend: {
+        type: "scroll",
         top: 0,
         left: 0,
-        itemWidth: 14,
+        itemWidth: isMobile ? 11 : 14,
         itemHeight: 8,
-        itemGap: 16,
-        textStyle: { color: p.muted, fontFamily: p.mono, fontSize: 11 },
+        itemGap: isMobile ? 10 : 16,
+        textStyle: { color: p.muted, fontFamily: p.mono, fontSize: isMobile ? 10 : 11 },
       },
       grid: {
-        left: 16,
-        right: isHorizontalBar ? 54 : 18,
-        top: showBarLabels && !isHorizontalBar ? 44 : 38,
-        bottom: 24,
+        left: isMobile ? 6 : 16,
+        right: isHorizontalBar ? (isMobile ? 40 : 54) : (isMobile ? 10 : 18),
+        top: showBarLabels && !isHorizontalBar ? (isMobile ? 38 : 44) : (isMobile ? 32 : 38),
+        bottom: isMobile ? 18 : 24,
         containLabel: true,
       },
       xAxis: isHorizontalBar ? valAxis : catAxis,

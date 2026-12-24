@@ -7,7 +7,7 @@
 {% endblock %}
 {% block extra_head %}
 <script src="/static/echarts.common.min.js" defer></script>
-<script src="/static/charts.js" defer></script>
+<script src="/static/charts.js?v=8" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -28,16 +28,16 @@
         Compare trade between both countries, interest rates, economic growth, defense spending, currency strength, and shared news.
     </p>
 
-    <form id="compareForm" action="/compare" method="get" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px;">
+    <form id="compareForm" action="/compare" method="get" class="compare-form">
         <label for="cmpA" class="sr-only">First country</label>
-        <select id="cmpA" name="a" style="min-width:180px; font-family:var(--mono); font-size:13px;">
+        <select id="cmpA" name="a">
             {% for iso, nm, cslug in all_countries %}
             <option value="{{ iso }}" data-slug="{{ cslug }}" {% if iso == comp.iso_a %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
             {% endfor %}
         </select>
         <a href="{{ swap_path or ('/compare?a=' ~ comp.iso_b ~ '&b=' ~ comp.iso_a) }}" class="btn sm" title="Swap countries" aria-label="Swap countries">&harr;</a>
         <label for="cmpB" class="sr-only">Second country</label>
-        <select id="cmpB" name="b" style="min-width:180px; font-family:var(--mono); font-size:13px;">
+        <select id="cmpB" name="b">
             {% for iso, nm, cslug in all_countries %}
             <option value="{{ iso }}" data-slug="{{ cslug }}" {% if iso == comp.iso_b %}selected{% endif %}>{{ nm }} ({{ iso }})</option>
             {% endfor %}

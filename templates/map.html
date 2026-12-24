@@ -219,6 +219,27 @@
         wrap.style.cursor = 'grab';
     });
 
+    // Touch pan support for mobile phones when zoomed in
+    var isTouchDevice = window.matchMedia && window.matchMedia('(hover: none)').matches;
+    var lastTapTarget = '';
+    wrap.addEventListener('touchstart', function (e) {
+        if (scale <= 1 || e.touches.length !== 1) return;
+        dragging = true;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+    }, { passive: true });
+    wrap.addEventListener('touchmove', function (e) {
+        if (!dragging || e.touches.length !== 1) return;
+        e.preventDefault();
+        var rect = svg.getBoundingClientRect();
+        tx += ((e.touches[0].clientX - sx) / rect.width) * 1000;
+        ty += ((e.touches[0].clientY - sy) / rect.height) * 470;
+        sx = e.touches[0].clientX;
+        sy = e.touches[0].clientY;
+        applyTransform();
+    }, { passive: false });
+    wrap.addEventListener('touchend', function () { dragging = false; }, { passive: true });
+
     // Load bundled Natural Earth 110m GeoJSON (sessionStorage cached for <10ms repeat renders)
     function renderWorldMap(world) {
         (world.features || []).forEach(function (ft) {
@@ -247,7 +268,20 @@
                     );
                 });
                 pathEl.addEventListener('mouseleave', function () { pathEl.setAttribute('fill-opacity', baseOp); });
-                pathEl.addEventListener('click', function () { window.location.href = '/country/' + info.iso3; });
+                pathEl.addEventListener('click', function () {
+                    if (isTouchDevice && lastTapTarget !== iso) {
+                        lastTapTarget = iso;
+                        setInspector(
+                            info.brief_count + ' ACTIVE BRIEF(S) · PEAK IMPACT ' + info.max_impact + '/100',
+                            info.name + ' (' + info.iso3 + ')',
+                            info.top_title,
+                            '/country/' + info.iso3,
+                            'Open ' + info.name + ' Hub \u2192'
+                        );
+                        return;
+                    }
+                    window.location.href = '/country/' + info.iso3;
+                });
             } else {
                 pathEl.setAttribute('fill', 'var(--surface-subtle)');
                 pathEl.addEventListener('mouseenter', function () {

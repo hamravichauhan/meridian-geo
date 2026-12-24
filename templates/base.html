@@ -19,8 +19,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&display=swap"></noscript>
-    <link rel="stylesheet" href="/static/tokens.css?v=6">
-    <link rel="stylesheet" href="/static/style.css?v=7">
+    <link rel="stylesheet" href="/static/tokens.css?v=8">
+    <link rel="stylesheet" href="/static/style.css?v=8">
     <script type="speculationrules">
     {
       "prerender": [
@@ -71,14 +71,12 @@
     </div>
 
     <div class="mobile-subnav">
-        <div class="shell" style="padding-top:6px; padding-bottom:6px;">
-            <nav class="chip-strip" aria-label="Mobile navigation">
-                <a href="/" class="chip {% if active_nav == 'briefs' %}active{% endif %}">Top News</a>
-                <a href="/daily" class="chip {% if active_nav == 'daily' %}active{% endif %}">Daily</a>
-                <a href="/map" class="chip {% if active_nav == 'map' %}active{% endif %}">Map</a>
-                <a href="/compare" class="chip {% if active_nav == 'compare' %}active{% endif %}">Compare</a>
-            </nav>
-        </div>
+        <nav class="mobile-tab-bar" aria-label="Mobile navigation">
+            <a href="/" class="mobile-tab-link {% if active_nav == 'briefs' %}active{% endif %}" {% if active_nav == 'briefs' %}aria-current="page"{% endif %}>Top News</a>
+            <a href="/daily" class="mobile-tab-link {% if active_nav == 'daily' %}active{% endif %}" {% if active_nav == 'daily' %}aria-current="page"{% endif %}>Daily</a>
+            <a href="/map" class="mobile-tab-link {% if active_nav == 'map' %}active{% endif %}" {% if active_nav == 'map' %}aria-current="page"{% endif %}>Map</a>
+            <a href="/compare" class="mobile-tab-link {% if active_nav == 'compare' %}active{% endif %}" {% if active_nav == 'compare' %}aria-current="page"{% endif %}>Compare</a>
+        </nav>
     </div>
 </header>
 
