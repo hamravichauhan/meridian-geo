@@ -14,7 +14,16 @@ pinned: false
 
 **Live Demo:** [meridian-geo.ravichauhanbhai26.workers.dev](https://meridian-geo.ravichauhanbhai26.workers.dev)
 
-A neutral, zero-hype, **`$0/month`** geopolitical intelligence and macro-data brief platform covering **Trade & Tariffs**, **Energy & Commodities**, **Sanctions & Currency**, and **Defense & Flashpoints** — engineered around verifiable primary-source data, self-hosted open-weight AI, and a strict zero-hallucination **Number & Verbatim Quote Lock**.
+A neutral, zero-hype, **`$0/month`** geopolitical intelligence and macro-data brief platform covering **Trade & Tariffs**, **Energy & Commodities**, **Sanctions & Currency**, and **Defense & Flashpoints** — engineered around verifiable primary-source data, self-hosted open-weight AI (`Qwen3-4B-Instruct`), and a strict zero-hallucination **Number & Verbatim Quote Lock**.
+
+---
+
+## Why This Exists
+
+Geopolitical news is flooded with punditry, unverified social claims, and hallucinated AI summaries. **Meridian** treats geopolitics as an auditable data discipline:
+1. **Zero-Hallucination "Number & Verbatim Quote Lock" (`verifier.py`):** Every numeric claim in an AI brief must match pre-fetched official API data (`dossier_facts`) or source text; every quote must match verbatim (`12..500` chars). Anything ungrounded is automatically stripped and audited.
+2. **Confirmed vs. Developing Split:** Facts backed by `≥2` independent sources or a Tier-1 official body (UN, WTO, Fed, ECB, US State Dept, OFAC) are separated from developing single-source wire reports.
+3. **100% `$0/month` & Zero External LLM APIs:** Powered by FastAPI + SQLite (WAL + FTS5) + self-hosted `Qwen/Qwen3-4B-Instruct-2507` on Hugging Face ZeroGPU behind a Cloudflare Worker edge proxy.
 
 ---
 
@@ -47,14 +56,24 @@ A neutral, zero-hype, **`$0/month`** geopolitical intelligence and macro-data br
 
 ## Core Capabilities
 
-- **Zero-Hallucination "Number & Verbatim Quote Lock" (`verifier.py`):** Every numeric claim in AI-synthesized briefs (`Qwen/Qwen3-4B-Instruct-2507` on ZeroGPU with deterministic fallback) is verified against pre-fetched official API data (`dossier_facts`) or retrieved source text; every quote must match verbatim (`12..500` chars). Ungrounded numbers or quotes are stripped and logged to `verification_audit`.
-- **Official Zero-Key Global Data Connectors (`connectors/`):** Live data from **World Bank API v2**, **IMF DataMapper**, **UN Comtrade**, **BIS**, **IMF PortWatch** (maritime chokepoints), **World Bank Commodity Pink Sheet / EIA**, **ECB Frankfurter FX**, and **US Treasury OFAC SDN / OpenSanctions**.
+- **Official Zero-Key Global Data Connectors (`connectors/`):** Live structured metrics from **World Bank API v2**, **IMF DataMapper**, **UN Comtrade**, **BIS**, **IMF PortWatch** (maritime chokepoints), **World Bank Commodity Pink Sheet & EIA**, **ECB Frankfurter FX**, and **US Treasury OFAC SDN / OpenSanctions**.
 - **Interactive Editorial Workbench & Mobile PWA:**
-  - Global Briefs (`/`), Deep Dossiers (`/brief/{slug}`) with theme-synced ECharts, 1-click CSV export, Markdown export, Share Cards, and `<iframe>` embeds.
-  - Interactive World Map (`/map`), Country Profiles (`/countries`, `/country/{iso3}`), Bilateral Country Comparator (`/compare/{pair}`), Story Arcs (`/arcs`), Global Event Calendar (`/calendar`), Live Daily Macro Pulse, and Daily Digest (`/daily`, `/daily.xml`, `/feed.json`, `/rss.xml`).
-  - Full mobile compatibility (4-tab mobile nav, touch-friendly map & ECharts, PWA manifest, Light & Dark editorial themes).
+  - Global Briefs (`/`), Deep Dossiers (`/brief/{slug}`) with theme-synced ECharts, vertical event markers, 1-click **CSV / Markdown export**, Share Cards, and `<iframe>` chart embeds.
+  - Interactive **World Map** (`/map`), **Country Profiles** (`/countries`, `/country/{iso3}`), **Bilateral Country Comparator** (`/compare/{pair}`), **Story Arcs** (`/arcs`), **Global Event Calendar** (`/calendar`), **Live Daily Macro Pulse**, and **Daily Digest** (`/daily`, `/daily.xml`, `/feed.json`, `/rss.xml`).
+  - Full mobile compatibility (4-tab mobile navigation, touch-friendly map & charts, PWA manifest, Light & Dark editorial themes).
 - **SSRF-Safe Live Official URL Watcher (`watcher.py`):** Globally deduplicated monitoring of government, tariff, and sanctions notice pages via SHA-256 hashing and clean `difflib` unified diffs.
-- **Hard Engineering Guardrails:** DNS-pinned SSRF protection across every redirect hop, `MERIDIAN_TESTING=1` production-DB isolation guard, reversible `.backup()`-verified SQLite migrations, and freshness/shrink-guarded private HF Dataset snapshots.
+- **Data-Grounded 3-Horizon Impact Matrix:** Structured Immediate (`0–30d`), Medium-Term (`3–12m`), and Structural (`1–5y`) exposure + watch triggers on every major dossier.
+
+---
+
+## Engineering & Security Guardrails
+
+| Guardrail | Implementation |
+|---|---|
+| **Test-DB Isolation** | `MERIDIAN_TESTING=1` (`assert_test_db_isolated`) hard-blocks tests from ever touching production `data/meridian.db`. |
+| **DNS-Pinned SSRF Guard** | Blocks private, loopback, link-local, CGNAT, and metadata IPs across every redirect hop with strict byte limits. |
+| **Number & Quote Lock** | `verifier.py` enforces exact verbatim quote matching and numeric grounding against official API `dossier_facts`. |
+| **Resilient Persistence** | SQLite WAL + FTS5 with reversible `.backup()`-verified migrations and freshness/shrink-guarded private HF Dataset sync. |
 
 ---
 
@@ -68,6 +87,12 @@ MERIDIAN_TESTING=1 .venv/bin/python -m unittest discover -s tests -v
 ```
 
 See [plan.md](plan.md) for the full architecture blueprint.
+
+---
+
+## Related Projects in This Ecosystem
+- **[Causal Lab (`MarketAnalysis`)](https://github.com/hamravichauhan/MarketAnalysis)** — Maps Meridian + ExtrovertNerd signals and SEC/NSE filings to 150 global stocks with a forward SHA-256 track record ([Live Demo](https://causal-lab.ravichauhanbhai26.workers.dev))
+- **[ExtrovertNerd (`extrovertnerd-intel`)](https://github.com/hamravichauhan/extrovertnerd-intel)** — Autonomous 13-vertical tech intelligence portal, MCP server & multi-channel publisher ([Live Demo](https://extrovertnerd.ravichauhanbhai26.workers.dev))
 
 ---
 
